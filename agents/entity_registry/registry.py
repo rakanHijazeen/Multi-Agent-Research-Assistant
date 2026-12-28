@@ -91,7 +91,10 @@ class EntityRegistry:
         """Load previously stored entities."""
 
         if self.storage_path.exists():
-            with self.storage_path.open("r", encoding="utf-8") as file:
+            with self.storage_path.open(
+                "r",
+                encoding="utf-8-sig"
+            ) as file:
                 self.entities = json.load(file)
         else:
             self.entities = []

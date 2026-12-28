@@ -18,9 +18,15 @@ class ResearchPipeline:
         self.registry = EntityRegistry()
         self.vector_store = ResearchVectorStore()
 
-    def process_document(self, file_path):
-        """Load, classify, extract, register and store a document."""
+    def process_document(
+        self,
+        file_path,
+        research_query=None,
+        retrieval_k=3,
+    ):
+        """Load, classify, extract, register, store and retrieve documents."""
 
+        # 1. Load the document.
         documents = self.loader.load(file_path)
 
         if not documents:
@@ -33,12 +39,43 @@ class ResearchPipeline:
         if not full_text.strip():
             raise ValueError("The document contains no readable text.")
 
+        # 2. Classify the document topic.
         classification = self.classifier.classify(full_text)
+
+        # 3. Extract named entities.
         entities = self.ner_agent.extract(full_text)
 
+        # 4. Register extracted entities.
         self.registry.add_entities(entities)
 
-        self.vector_store.add_documents(documents)
+        # 5. Store documents in ChromaDB.
+        storage_result = self.vector_store.add_documents(documents)
+
+        # 6. Retrieve relevant documents and evaluate relevance.
+        retrieved_documents = []
+
+        if research_query is not None:
+            if not isinstance(research_query, str) or not research_query.strip():
+                raise ValueError(
+                    "Research query must be a non-empty string."
+                )
+
+            retrieved = self.vector_store.search(
+                research_query,
+                k=retrieval_k,
+            )
+
+            for document in retrieved:
+                relevance = self.classifier.classify_relevance(
+                    research_query,
+                    document.page_content,
+                )
+
+                retrieved_documents.append({
+                    "source": document.metadata.get("source", "unknown"),
+                    "content": document.page_content,
+                    "relevance": relevance,
+                })
 
         return {
             "source": file_path,
@@ -46,4 +83,6 @@ class ResearchPipeline:
             "entities": entities,
             "document_count": len(documents),
             "stored": True,
+            "storage": storage_result,
+            "retrieved_documents": retrieved_documents,
         }

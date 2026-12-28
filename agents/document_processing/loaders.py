@@ -3,12 +3,14 @@
 
 from pathlib import Path
 
-from pypdf import PdfReader
-from langchain_core.documents import Document
+from langchain_community.document_loaders import (
+    PyPDFLoader,
+    TextLoader,
+)
 
 
 class DocumentLoader:
-    """Loads PDF and TXT files as LangChain Document objects."""
+    """Loads PDF and TXT files using LangChain document loaders."""
 
     SUPPORTED_EXTENSIONS = {".pdf", ".txt"}
 
@@ -31,36 +33,18 @@ class DocumentLoader:
                 "Supported formats: PDF and TXT."
             )
 
-        source = str(path.resolve())
-
         if extension == ".pdf":
-            reader = PdfReader(str(path))
-            documents = []
+            loader = PyPDFLoader(str(path))
+        else:
+            loader = TextLoader(
+                str(path),
+                encoding="utf-8"
+            )
 
-            for page_number, page in enumerate(reader.pages):
-                page_text = page.extract_text() or ""
+        documents = loader.load()
 
-                document = Document(
-                    page_content=page_text,
-                    metadata={
-                        "source": source,
-                        "file_type": "pdf",
-                        "page": page_number,
-                    },
-                )
+        for document in documents:
+            document.metadata["source"] = str(path.resolve())
+            document.metadata["file_type"] = extension.lstrip(".")
 
-                documents.append(document)
-
-            return documents
-
-        text = path.read_text(encoding="utf-8")
-
-        document = Document(
-            page_content=text,
-            metadata={
-                "source": source,
-                "file_type": "txt",
-            },
-        )
-
-        return [document]
+        return documents

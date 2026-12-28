@@ -1,4 +1,3 @@
-
 # Multi-Agent-Research-Assistant
 
 ## Role A — NLP and Data Agents
@@ -9,15 +8,16 @@ Role A is responsible for processing research documents using NLP and data manag
 
 The main responsibilities include:
 - Research Topic Classification
+- Relevance Classification
 - Named Entity Recognition (NER)
 - PDF and TXT Document Loading
 - Document Embeddings and Vector Storage
 - Entity Registry
 - Classification and NER Evaluation
 
-### 2. Research Topics
+### 2. Research Topic Classification
 
-The Classification Agent supports the following labels:
+The Classification Agent classifies research documents into the following topics:
 
 - SOLAR_ENERGY
 - ELECTRIC_VEHICLES
@@ -26,7 +26,19 @@ The Classification Agent supports the following labels:
 - CYBERSECURITY
 - OTHER
 
-### 3. Named Entity Recognition
+The topic classification uses TF-IDF features and cosine similarity to compare document text with predefined topic descriptions.
+
+### 3. Relevance Classification
+
+The Classification Agent also checks whether a document is relevant or irrelevant to a given research query.
+
+The implementation uses the Cross-Encoder model:
+
+`cross-encoder/ms-marco-MiniLM-L-6-v2`
+
+The model compares the research query with the document text and returns a relevance label.
+
+### 4. Named Entity Recognition
 
 The NER Agent extracts five entity types:
 
@@ -37,22 +49,22 @@ The NER Agent extracts five entity types:
 - TECHNOLOGY
 
 The implementation uses:
-- BERT model: `dslim/bert-base-NER`
-- Regular Expressions for date extraction
-- A predefined dictionary for technology terms
+- BERT model: `dslim/bert-base-NER` for person, organization, and location extraction.
+- Regular Expressions for date extraction.
+- A predefined dictionary for technology term extraction.
 
-### 4. Document Processing
+### 5. Document Processing
 
 The DocumentLoader supports:
 
-- PDF files using `pypdf`
-- TXT files using Python file handling
+- PDF files using LangChain `PyPDFLoader`.
+- TXT files using LangChain `TextLoader`.
 
 Each loaded document is returned as a LangChain `Document` object.
 
 PDF documents are separated by page and include page metadata.
 
-### 5. Vector Database
+### 6. Vector Database
 
 ChromaDB is used to store and retrieve research documents.
 
@@ -66,7 +78,9 @@ Main operations:
 - Similarity search
 - Delete collection
 
-### 6. Entity Registry
+The vector store uses LangChain integration with ChromaDB.
+
+### 7. Entity Registry
 
 The Entity Registry stores extracted entities in a JSON file.
 
@@ -78,7 +92,7 @@ Supported operations:
 - Search entities
 - Save and load registry data
 
-### 7. Research Pipeline
+### 8. Research Pipeline
 
 The ResearchPipeline integrates the Role A components.
 
@@ -90,26 +104,35 @@ Processing workflow:
 4. Extract named entities.
 5. Register extracted entities.
 6. Store document content in ChromaDB.
-7. Return the processing results.
+7. Optionally retrieve similar documents based on a research query.
+8. Classify retrieved documents as relevant or irrelevant.
+9. Return the processing results.
 
-### 8. Evaluation
+### 9. Evaluation
 
-Classification Evaluation:
-- 12 manually labeled examples
-- Accuracy: 100%
-- Macro Precision: 1.00
-- Macro Recall: 1.00
-- Macro F1-score: 1.00
+**Topic Classification Evaluation:**
+- 12 manually labeled examples.
+- Accuracy: 100%.
+- Macro Precision: 1.00.
+- Macro Recall: 1.00.
+- Macro F1-score: 1.00.
 
-NER Evaluation:
-- 25 manually labeled sentences
-- Precision: 1.00
-- Recall: 0.9744
-- F1-score: 0.987
+**Relevance Classification Evaluation:**
+- 25 manually prepared holdout examples.
+- Accuracy: 88%.
+- Macro Precision: 0.88.
+- Macro Recall: 0.90.
+- Macro F1-score: 0.88.
 
-**Evaluation Note:** The reported metrics are preliminary development results based on small manually labeled datasets. Some examples were used during component refinement. Therefore, these results should not be considered independent final test results. Larger and separate test datasets are required for reliable final evaluation.
+**NER Evaluation:**
+- 25 manually labeled sentences.
+- Micro Precision: 1.00.
+- Micro Recall: 0.9744.
+- Micro F1-score: 0.987.
 
-### 9. Testing
+**Evaluation Note:** The reported metrics are preliminary results based on small manually prepared datasets. These results should not be considered evidence of generalization to larger or independent datasets. Larger and separate test datasets are required for reliable final evaluation.
+
+### 10. Testing
 
 Run all project tests using:
 
@@ -119,11 +142,11 @@ python -m pytest -v
 
 Latest test results:
 
-- Total tests: 26
-- Passed: 26
+- Total tests: 36
+- Passed: 36
 - Failed: 0
 
-### 10. Main Project Structure
+### 11. Main Project Structure
 
 ```text
 agents/
@@ -144,23 +167,28 @@ vector_store/
 evaluation/
     classification_evaluation.py
     ner_evaluation.py
+    relevance_evaluation.py
+    relevance_holdout_data.py
+    cross_encoder_holdout_test.py
 
 tests/
     test_classification.py
     test_ner.py
     test_entity_registry.py
     test_research_pipeline.py
+    test_vector_store.py
 
 sample_docs/
     sample.txt
     sample.pdf
 ```
 
-### 11. Dependencies
+### 12. Dependencies
 
 Main libraries:
 
 - langchain
+- langchain-community
 - langchain-core
 - langchain-chroma
 - langchain-huggingface

@@ -1,14 +1,22 @@
 
-"""Baseline Classification Agent using TF-IDF and cosine similarity."""
+"""Classification Agent for research topic and relevance classification."""
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+from sentence_transformers import CrossEncoder
+from langchain_core.runnables import RunnableLambda
 
 
 class ClassificationAgent:
-    """Classifies research documents into the project's five topics or OTHER."""
+    """Classifies research documents by topic and relevance."""
+
+    RELEVANCE_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+
+    # Preliminary threshold based on our initial experiments.
+    RELEVANCE_THRESHOLD = -10.0
 
     def __init__(self):
+        # Topic classification using TF-IDF.
         self.vectorizer = TfidfVectorizer(
             stop_words="english",
             ngram_range=(1, 2)
@@ -46,8 +54,23 @@ class ClassificationAgent:
             list(self.topic_descriptions.values())
         )
 
-    def classify(self, text: str) -> dict:
-        """Return the predicted topic and similarity scores."""
+        # Cross-Encoder for query-document relevance scoring.
+        self.relevance_model = CrossEncoder(
+            self.RELEVANCE_MODEL
+        )
+
+        # LCEL chain for topic classification.
+        self.topic_classification_chain = RunnableLambda(
+            self._classify_topic
+        )
+
+        # LCEL chain for query-document relevance classification.
+        self.relevance_classification_chain = RunnableLambda(
+            self._classify_relevance
+        )
+
+    def _classify_topic(self, text: str) -> dict:
+        """Internal topic classification logic."""
 
         if not isinstance(text, str) or not text.strip():
             raise ValueError("Input text must be a non-empty string.")
@@ -79,3 +102,46 @@ class ClassificationAgent:
             "confidence": best_score,
             "scores": scores,
         }
+
+    def _classify_relevance(self, inputs: dict) -> dict:
+        """Internal query-document relevance classification logic."""
+
+        query = inputs.get("query")
+        document = inputs.get("document")
+
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Query must be a non-empty string.")
+
+        if not isinstance(document, str) or not document.strip():
+            raise ValueError("Document must be a non-empty string.")
+
+        score = float(
+            self.relevance_model.predict(
+                [(query, document)]
+            )[0]
+        )
+
+        label = (
+            "relevant"
+            if score > self.RELEVANCE_THRESHOLD
+            else "irrelevant"
+        )
+
+        return {
+            "label": label,
+            "score": score,
+            "threshold": self.RELEVANCE_THRESHOLD,
+        }
+
+    def classify(self, text: str) -> dict:
+        """Classify a document using the topic classification chain."""
+
+        return self.topic_classification_chain.invoke(text)
+
+    def classify_relevance(self, query: str, document: str) -> dict:
+        """Classify document relevance using the relevance chain."""
+
+        return self.relevance_classification_chain.invoke({
+            "query": query,
+            "document": document,
+        })
