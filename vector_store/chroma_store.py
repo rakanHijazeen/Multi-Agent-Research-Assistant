@@ -1,15 +1,15 @@
 
 """ChromaDB vector store for research documents."""
 
-import hashlib
 from pathlib import Path
 
+from langchain_core.documents import Document
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 
 
 class ResearchVectorStore:
-    """Stores and retrieves research documents using ChromaDB."""
+    """Stores and retrieves research document chunks using ChromaDB."""
 
     def __init__(
         self,
@@ -30,33 +30,35 @@ class ResearchVectorStore:
         )
 
     def add_documents(self, documents):
-        """Add documents without inserting duplicate copies."""
+        """Add document chunks without inserting duplicates."""
 
         if not documents:
             raise ValueError("Documents list cannot be empty.")
 
         unique_documents = {}
-        document_ids = []
 
         for document in documents:
-            source = document.metadata.get("source", "unknown")
-            page = document.metadata.get("page", 0)
+            unique_id = document.metadata.get("chunk_id")
 
-            unique_key = (
-                source,
-                page,
-                document.page_content,
-            )
+            if not unique_id:
+                raise ValueError("Document chunk is missing chunk_id.")
 
-            document_id = hashlib.sha256(
-                (
-                    f"{source}|{page}|{document.page_content}"
-                ).encode("utf-8")
-            ).hexdigest()
+            if unique_id not in unique_documents:
+                # ChromaDB metadata cannot contain None values.
+                clean_metadata = {
+                    key: value
+                    for key, value in document.metadata.items()
+                    if value is not None
+                }
 
-            if document_id not in unique_documents:
-                unique_documents[document_id] = document
-                document_ids.append(document_id)
+                clean_document = Document(
+                    page_content=document.page_content,
+                    metadata=clean_metadata,
+                )
+
+                unique_documents[unique_id] = clean_document
+
+        document_ids = list(unique_documents.keys())
 
         existing = self.vector_store.get(ids=document_ids)
         existing_ids = set(existing["ids"])
@@ -64,11 +66,9 @@ class ResearchVectorStore:
         new_documents = []
         new_ids = []
 
-        for document_id in document_ids:
+        for document_id, document in unique_documents.items():
             if document_id not in existing_ids:
-                new_documents.append(
-                    unique_documents[document_id]
-                )
+                new_documents.append(document)
                 new_ids.append(document_id)
 
         if not new_documents:
@@ -88,15 +88,36 @@ class ResearchVectorStore:
         }
 
     def search(self, query, k=3):
-        """Retrieve the most relevant documents."""
+        """Retrieve chunks with their distance and retrieval rank."""
 
         if not isinstance(query, str) or not query.strip():
             raise ValueError("Query must be a non-empty string.")
 
-        if k < 1:
-            raise ValueError("k must be greater than zero.")
+        if not isinstance(k, int) or isinstance(k, bool) or k < 1:
+            raise ValueError("k must be a positive integer.")
 
-        return self.vector_store.similarity_search(query, k=k)
+        results = self.vector_store.similarity_search_with_score(
+            query,
+            k=k,
+        )
+
+        retrieved_documents = []
+
+        for rank, (document, distance) in enumerate(results, start=1):
+            metadata = dict(document.metadata)
+
+            metadata["retrieval_rank"] = rank
+            metadata["retrieval_distance"] = float(distance)
+            metadata["retrieval_score_type"] = "chroma_distance"
+
+            retrieved_documents.append(
+                Document(
+                    page_content=document.page_content,
+                    metadata=metadata,
+                )
+            )
+
+        return retrieved_documents
 
     def delete_collection(self):
         """Delete the current collection."""

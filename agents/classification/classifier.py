@@ -10,6 +10,9 @@ from langchain_core.runnables import RunnableLambda
 class ClassificationAgent:
     """Classifies research documents by topic and relevance."""
 
+    RELEVANT = "relevant"
+    NOT_RELEVANT = "irrelevant"
+
     RELEVANCE_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
     # Preliminary threshold based on our initial experiments.
@@ -122,9 +125,9 @@ class ClassificationAgent:
         )
 
         label = (
-            "relevant"
+            self.RELEVANT
             if score > self.RELEVANCE_THRESHOLD
-            else "irrelevant"
+            else self.NOT_RELEVANT
         )
 
         return {

@@ -26,9 +26,9 @@ def test_add_entities(registry):
         },
     ]
 
-    added = registry.add_entities(entities)
+    result = registry.add_entities(entities)
 
-    assert added == 2
+    assert result == {"added": 2, "updated": 0}
     assert len(registry.get_all()) == 2
 
 
@@ -41,10 +41,50 @@ def test_prevent_duplicates(registry):
     }
 
     registry.add_entities([entity])
-    added = registry.add_entities([entity])
+    result = registry.add_entities([entity])
 
-    assert added == 0
+    assert result == {"added": 0, "updated": 0}
     assert len(registry.get_all()) == 1
+
+
+def test_track_entity_occurrences(registry):
+    first_occurrence = {
+        "text": "Google",
+        "type": "ORGANIZATION",
+        "start": 0,
+        "end": 6,
+        "document_id": "doc-1",
+        "chunk_id": "chunk-1",
+        "chunk_index": 0,
+        "source": "research.pdf",
+        "page": 1,
+    }
+
+    second_occurrence = {
+        "text": "Google",
+        "type": "ORGANIZATION",
+        "start": 15,
+        "end": 21,
+        "document_id": "doc-2",
+        "chunk_id": "chunk-2",
+        "chunk_index": 1,
+        "source": "another.pdf",
+        "page": 2,
+    }
+
+    registry.add_entities([first_occurrence])
+    result = registry.add_entities([second_occurrence])
+
+    assert result == {"added": 0, "updated": 1}
+    assert len(registry.get_all()) == 1
+
+    entity = registry.get_all()[0]
+
+    assert entity["text"] == "Google"
+    assert entity["normalized_text"] == "google"
+    assert len(entity["occurrences"]) == 2
+    assert entity["occurrences"][0]["document_id"] == "doc-1"
+    assert entity["occurrences"][1]["document_id"] == "doc-2"
 
 
 def test_get_by_type(registry):
@@ -80,6 +120,8 @@ def test_save_and_load(registry):
         "type": "PERSON",
         "start": 0,
         "end": 15,
+        "document_id": "doc-1",
+        "chunk_id": "chunk-1",
     }
 
     registry.add_entities([entity])
@@ -89,7 +131,13 @@ def test_save_and_load(registry):
     )
 
     assert len(new_registry.get_all()) == 1
-    assert new_registry.get_all()[0]["text"] == "Albert Einstein"
+
+    loaded_entity = new_registry.get_all()[0]
+
+    assert loaded_entity["text"] == "Albert Einstein"
+    assert loaded_entity["normalized_text"] == "albert einstein"
+    assert loaded_entity["canonical_id"]
+    assert loaded_entity["occurrences"][0]["document_id"] == "doc-1"
 
 
 def test_invalid_search(registry):
@@ -100,3 +148,10 @@ def test_invalid_search(registry):
 def test_invalid_entities_type(registry):
     with pytest.raises(TypeError):
         registry.add_entities("not a list")
+
+
+def test_invalid_entity_structure(registry):
+    with pytest.raises(ValueError):
+        registry.add_entities([
+            {"text": "Google", "type": "ORGANIZATION"}
+        ])

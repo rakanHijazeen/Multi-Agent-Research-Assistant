@@ -4,6 +4,7 @@ import pytest
 from langchain_core.documents import Document
 
 from agents.document_processing.research_pipeline import ResearchPipeline
+from agents.document_processing.loaders import DocumentLoader
 
 
 @pytest.fixture(scope="module")
@@ -18,7 +19,9 @@ def test_end_to_end_solar_document(pipeline):
     assert result["classification"]["label"] == "SOLAR_ENERGY"
     assert isinstance(result["entities"], list)
     assert result["document_count"] == 1
+    assert result["chunk_count"] >= 1
     assert result["stored"] is True
+    assert result["document_id"]
 
 
 def test_pipeline_extracts_technology(pipeline):
@@ -35,6 +38,40 @@ def test_pipeline_rejects_missing_file(pipeline):
         pipeline.process_document("sample_docs/missing.txt")
 
 
+def test_document_loader_adds_research_metadata(tmp_path):
+    sample_file = tmp_path / "research.txt"
+    sample_file.write_text(
+        "Artificial intelligence supports research.",
+        encoding="utf-8",
+    )
+
+    loader = DocumentLoader()
+    documents = loader.load(str(sample_file))
+
+    assert len(documents) == 1
+
+    metadata = documents[0].metadata
+
+    assert metadata["source"] == str(sample_file.resolve())
+    assert metadata["file_type"] == "txt"
+    assert metadata["title"] == "research"
+    assert "processed_at" in metadata
+
+    expected_fields = [
+        "author",
+        "url",
+        "doi",
+        "publication_date",
+        "section",
+        "language",
+        "tenant_id",
+        "project_id",
+    ]
+
+    for field in expected_fields:
+        assert field in metadata
+
+
 def test_pipeline_retrieves_and_classifies_relevant_documents(
     pipeline,
     monkeypatch,
@@ -44,7 +81,12 @@ def test_pipeline_retrieves_and_classifies_relevant_documents(
             "Solar panels convert sunlight into electricity "
             "using photovoltaic technology."
         ),
-        metadata={"source": "solar_research.txt"},
+        metadata={
+            "source": "solar_research.txt",
+            "document_id": "doc-123",
+            "chunk_id": "chunk-123",
+            "chunk_index": 0,
+        },
     )
 
     monkeypatch.setattr(
@@ -74,6 +116,9 @@ def test_pipeline_retrieves_and_classifies_relevant_documents(
     retrieved = result["retrieved_documents"][0]
 
     assert retrieved["source"] == "solar_research.txt"
+    assert retrieved["document_id"] == "doc-123"
+    assert retrieved["chunk_id"] == "chunk-123"
+    assert retrieved["chunk_index"] == 0
     assert retrieved["relevance"]["label"] == "relevant"
 
 
