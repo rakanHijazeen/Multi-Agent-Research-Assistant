@@ -1,0 +1,27 @@
+
+# LangChain
+langchain
+langchain-community
+langchain-core
+langchain-chroma
+langchain-text-splitters
+langchain-huggingface
+
+# Vector Database
+chromadb
+
+# NLP and Machine Learning
+transformers
+sentence-transformers
+scikit-learn
+pandas
+numpy
+
+# Document Loading
+pypdf
+
+# Environment Configuration
+python-dotenv
+
+# Testing
+pytest
