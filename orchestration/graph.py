@@ -4,6 +4,7 @@ from orchestration.llm_config import MAX_REVISIONS
 from orchestration.state import ResearchState
 from orchestration import stubs
 from orchestration.research_agent import research_agent
+from orchestration.metrics import timed
 
 
 def route_after_critic(state):
@@ -15,15 +16,15 @@ def route_after_critic(state):
 def build_graph():
     graph = StateGraph(ResearchState)
 
-    graph.add_node("research", research_agent)
-    graph.add_node("classification", stubs.classification_stub)
-    graph.add_node("ner", stubs.ner_stub)
-    graph.add_node("analyzer", stubs.analyzer_stub)
-    graph.add_node("writer", stubs.writer_stub)
-    graph.add_node("critic", stubs.critic_stub)
+    graph.add_node("research", timed("research")(research_agent))
+    graph.add_node("classification", timed("classification")(stubs.classification_stub))
+    graph.add_node("ner", timed("ner")(stubs.ner_stub))
+    graph.add_node("analyzer", timed("analyzer")(stubs.analyzer_stub))
+    graph.add_node("writer", timed("writer")(stubs.writer_stub))
+    graph.add_node("critic", timed("critic")(stubs.critic_stub))
     graph.add_node("revise", stubs.revise_stub)
-    graph.add_node("illustration", stubs.illustration_stub)
-    graph.add_node("browser", stubs.browser_stub)
+    graph.add_node("illustration", timed("illustration")(stubs.illustration_stub))
+    graph.add_node("browser", timed("browser")(stubs.browser_stub))
 
     graph.add_edge(START, "research")
     graph.add_edge("research", "classification")
