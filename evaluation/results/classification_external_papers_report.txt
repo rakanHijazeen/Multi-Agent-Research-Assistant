@@ -1,0 +1,25 @@
+EXTERNAL RESEARCH PAPERS CLASSIFICATION EVALUATION
+============================================================
+
+Total papers: 2
+Correct predictions: 0
+OTHER recall: 0.0000
+Accuracy: 0.0000
+
+File: healthcare_paper.pdf
+Topic: Healthcare and Medicine
+Pages: 10
+Expected: OTHER
+Predicted: CYBERSECURITY
+Confidence: 0.1643
+Correct: False
+
+File: psychology_paper.pdf
+Topic: Psychology
+Pages: 13
+Expected: OTHER
+Predicted: CYBERSECURITY
+Confidence: 0.1711
+Correct: False
+
+Note: This is a pilot evaluation using two external research papers. Both papers are expected to be OTHER. The results should not be interpreted as a general classification benchmark.

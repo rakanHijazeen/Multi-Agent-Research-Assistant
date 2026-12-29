@@ -1,0 +1,16 @@
+id,topic,expected_label,predicted_label,correct,confidence
+OTHER_01,History,OTHER,OTHER,True,0.0
+OTHER_02,Sports,OTHER,OTHER,True,0.0
+OTHER_03,Cooking,OTHER,WATER_POLLUTION,False,0.6761234037828133
+OTHER_04,Astronomy,OTHER,AI_IN_EDUCATION,False,0.19999999999999998
+OTHER_05,Literature,OTHER,OTHER,True,0.0
+OTHER_06,Tourism,OTHER,OTHER,True,0.0
+OTHER_07,Psychology,OTHER,OTHER,True,0.0
+OTHER_08,Agriculture,OTHER,OTHER,True,0.0
+OTHER_09,Music,OTHER,OTHER,True,0.0
+OTHER_10,Architecture,OTHER,OTHER,True,0.0
+OTHER_11,Geology,OTHER,OTHER,True,0.0
+OTHER_12,Fashion,OTHER,OTHER,True,0.0
+OTHER_13,Linguistics,OTHER,OTHER,True,0.0
+OTHER_14,Economics,OTHER,OTHER,True,0.0
+OTHER_15,Marine Biology,OTHER,OTHER,True,0.0

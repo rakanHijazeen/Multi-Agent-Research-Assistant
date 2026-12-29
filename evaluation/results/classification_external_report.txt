@@ -1,0 +1,32 @@
+EXTERNAL CLASSIFICATION EVALUATION
+Evaluation type: Out-of-scope OTHER examples
+Total examples: 15
+Correct OTHER predictions: 13
+OTHER recall: 0.8667
+Accuracy: 0.8667
+
+Classification Report:
+                   precision    recall  f1-score   support
+
+     SOLAR_ENERGY       0.00      0.00      0.00         0
+ELECTRIC_VEHICLES       0.00      0.00      0.00         0
+  WATER_POLLUTION       0.00      0.00      0.00         0
+  AI_IN_EDUCATION       0.00      0.00      0.00         0
+    CYBERSECURITY       0.00      0.00      0.00         0
+            OTHER       1.00      0.87      0.93        15
+
+         accuracy                           0.87        15
+        macro avg       0.17      0.14      0.15        15
+     weighted avg       1.00      0.87      0.93        15
+
+Confusion Matrix:
+[[ 0  0  0  0  0  0]
+ [ 0  0  0  0  0  0]
+ [ 0  0  0  0  0  0]
+ [ 0  0  0  0  0  0]
+ [ 0  0  0  0  0  0]
+ [ 0  0  1  1  0 13]]
+Label order:
+SOLAR_ENERGY, ELECTRIC_VEHICLES, WATER_POLLUTION, AI_IN_EDUCATION, CYBERSECURITY, OTHER
+
+Note: This is an initial out-of-scope test using 15 manually written examples. It does not represent a large independent research-paper benchmark.

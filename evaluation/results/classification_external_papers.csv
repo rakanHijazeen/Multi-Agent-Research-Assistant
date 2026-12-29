@@ -1,0 +1,3 @@
+file,topic,pages,expected_label,predicted_label,correct,confidence
+healthcare_paper.pdf,Healthcare and Medicine,10,OTHER,CYBERSECURITY,False,0.16429246542974255
+psychology_paper.pdf,Psychology,13,OTHER,CYBERSECURITY,False,0.17111589180898606

@@ -11,6 +11,12 @@ from agents.document_processing.chunker import DocumentChunker
 from agents.entity_registry.registry import EntityRegistry
 from vector_store.chroma_store import ResearchVectorStore
 
+from orchestration.adapter import (
+    to_entities,
+    to_retrieved_document,
+    compute_run_classification,
+)
+
 
 class ResearchPipeline:
     """Processes research documents using Role A components."""
@@ -28,17 +34,17 @@ class ResearchPipeline:
 
     @staticmethod
     def _build_retrieved_citation(metadata):
-        """Build citation information from retrieved chunk metadata."""
+        """Build citation information from chunk metadata."""
 
-        authors = metadata.get("citation_authors")
+        authors = (
+            metadata.get("citation_authors")
+            or metadata.get("authors")
+        )
 
         if isinstance(authors, list):
-            author_text = ", ".join(authors)
+            author_text = ", ".join(str(author) for author in authors)
         else:
-            author_text = (
-                metadata.get("author")
-                or metadata.get("citation_author")
-            )
+            author_text = authors or metadata.get("author")
 
         title = (
             metadata.get("citation_title")
@@ -60,30 +66,52 @@ class ResearchPipeline:
             or metadata.get("url")
         )
 
-        citation = None
+        citation_parts = []
 
-        if any([author_text, title, year, doi, url]):
-            author_text = author_text or "Unknown author"
-            title = title or "Untitled document"
-            year_text = str(year) if year else "n.d."
+        if author_text:
+            citation_parts.append(author_text)
 
-            citation = (
-                f"{author_text} ({year_text}). {title}."
-            )
+        if year:
+            citation_parts.append(f"({year})")
 
-            if doi:
-                citation += f" DOI: {doi}"
-            elif url:
-                citation += f" URL: {url}"
+        if title:
+            citation_parts.append(f"{title}.")
+
+        if doi:
+            citation_parts.append(f"DOI: {doi}")
+        elif url:
+            citation_parts.append(f"URL: {url}")
+
+        citation = " ".join(citation_parts) if citation_parts else None
+
+        try:
+            citation_year = int(year) if year is not None else None
+        except (TypeError, ValueError):
+            citation_year = None
 
         return {
             "citation": citation,
             "citation_title": title,
             "citation_authors": author_text,
-            "citation_year": year,
+            "citation_year": citation_year,
             "citation_doi": doi,
             "citation_url": url,
         }
+
+    def _register_entities(self, entities):
+        """Register entities and attach their canonical IDs to mentions."""
+
+        registry_result = self.registry.add_entities(entities)
+
+        for entity in entities:
+            entity["canonical_id"] = (
+                self.registry.create_canonical_id(
+                    entity["text"],
+                    entity["type"],
+                )
+            )
+
+        return registry_result
 
     def process_document(
         self,
@@ -93,20 +121,33 @@ class ResearchPipeline:
     ):
         """Load, chunk, classify, extract, register, store and retrieve."""
 
-        # 1. Load the document.
+        if research_query is not None:
+            if (
+                not isinstance(research_query, str)
+                or not research_query.strip()
+            ):
+                raise ValueError(
+                    "Research query must be a non-empty string."
+                )
+
+        # 1. Load document.
         documents = self.loader.load(file_path)
 
         if not documents:
-            raise ValueError("No content was extracted from the document.")
+            raise ValueError(
+                "No content was extracted from the document."
+            )
 
         full_text = "\n".join(
             document.page_content for document in documents
         )
 
         if not full_text.strip():
-            raise ValueError("The document contains no readable text.")
+            raise ValueError(
+                "The document contains no readable text."
+            )
 
-        # 2. Generate a stable ID for the original document.
+        # 2. Generate stable document ID.
         resolved_path = str(Path(file_path).resolve())
 
         document_id = hashlib.sha256(
@@ -116,50 +157,62 @@ class ResearchPipeline:
         for document in documents:
             document.metadata["document_id"] = document_id
 
-        # 3. Split documents into overlapping chunks.
+        # 3. Split document into chunks.
         chunks = self.chunker.split_documents(documents)
 
         if not chunks:
-            raise ValueError("No chunks were generated from the document.")
+            raise ValueError("No chunks were generated.")
 
         # 4. Classify the complete document.
-        classification = self.classifier.classify(full_text)
+        document_classification = self.classifier.classify(full_text)
 
-        # 5. Extract named entities from each chunk.
+        # 5. Classify each chunk and extract its entities.
+        chunk_classifications = []
         entities = []
 
         for chunk in chunks:
-            chunk_entities = self.ner_agent.extract(chunk.page_content)
+            chunk_text = chunk.page_content
+
+            topic_result = self.classifier.classify(chunk_text)
+
+            chunk_classifications.append({
+                "document_id": document_id,
+                "chunk_id": chunk.metadata["chunk_id"],
+                "chunk_index": chunk.metadata["chunk_index"],
+                "classification": topic_result,
+            })
+
+            ner_results = self.ner_agent.extract(chunk_text)
+
+            chunk_entities = to_entities(
+                ner_results,
+                document_id,
+                chunk.metadata["chunk_id"],
+            )
+
+            # Convert chunk-relative offsets to page-relative offsets.
+            chunk_start = chunk.metadata.get("start_char", 0)
 
             for entity in chunk_entities:
-                entity["document_id"] = document_id
-                entity["chunk_id"] = chunk.metadata["chunk_id"]
-                entity["chunk_index"] = chunk.metadata["chunk_index"]
-                entity["source"] = chunk.metadata.get("source")
-                entity["page"] = chunk.metadata.get("page")
-
-                # Convert chunk-relative offsets to page-relative offsets.
-                chunk_start = chunk.metadata.get("start_char", 0)
                 entity["start"] += chunk_start
                 entity["end"] += chunk_start
 
+                entity["chunk_index"] = chunk.metadata.get("chunk_index")
+                entity["source"] = chunk.metadata.get("source")
+                entity["page"] = chunk.metadata.get("page")
+
             entities.extend(chunk_entities)
 
-        # 6. Register extracted entities.
-        registry_result = self.registry.add_entities(entities)
+        # 6. Register entities and attach canonical IDs.
+        registry_result = self._register_entities(entities)
 
         # 7. Store chunks in ChromaDB.
         storage_result = self.vector_store.add_documents(chunks)
 
-        # 8. Retrieve relevant chunks and evaluate relevance.
+        # 8. Retrieve chunks when a research query is provided.
         retrieved_documents = []
 
         if research_query is not None:
-            if not isinstance(research_query, str) or not research_query.strip():
-                raise ValueError(
-                    "Research query must be a non-empty string."
-                )
-
             retrieved = self.vector_store.search(
                 research_query,
                 k=retrieval_k,
@@ -168,51 +221,56 @@ class ResearchPipeline:
             for document in retrieved:
                 metadata = document.metadata
 
-                relevance = self.classifier.classify_relevance(
+                topic_result = self.classifier.classify(
+                    document.page_content
+                )
+
+                relevance_result = self.classifier.classify_relevance(
                     research_query,
                     document.page_content,
                 )
 
-                citation_metadata = self._build_retrieved_citation(
-                    metadata
+                rank = metadata.get(
+                    "retrieval_rank",
+                    len(retrieved_documents) + 1,
+                )
+                distance = metadata.get("retrieval_distance", 0.0)
+
+                retrieved_record = to_retrieved_document(
+                    hit_metadata=metadata,
+                    content=document.page_content,
+                    rank=rank,
+                    distance=distance,
+                    topic_result=topic_result,
+                    relevance_result=relevance_result,
                 )
 
-                retrieved_documents.append({
-                    "source": metadata.get("source", "unknown"),
-                    "document_id": metadata.get("document_id"),
-                    "chunk_id": metadata.get("chunk_id"),
-                    "chunk_index": metadata.get("chunk_index"),
-                    "content": document.page_content,
+                retrieved_documents.append(retrieved_record)
 
-                    # Retrieval information.
-                    "retrieval_rank": metadata.get("retrieval_rank"),
-                    "retrieval_distance": metadata.get("retrieval_distance"),
-                    "retrieval_score_type": metadata.get(
-                        "retrieval_score_type"
-                    ),
+        # 9. Determine run-level classification.
+        run_classification = compute_run_classification(
+            retrieved_documents
+        )
 
-                    # Citation information.
-                    **citation_metadata,
-
-                    # Source location.
-                    "page": metadata.get("page"),
-                    "start_char": metadata.get("start_char"),
-                    "end_char": metadata.get("end_char"),
-
-                    "relevance": relevance,
-                })
+        if run_classification is None:
+            run_classification = document_classification
 
         return {
-            "source": file_path,
-            "document_id": document_id,
-            "classification": classification,
+            "query": research_query or "",
+            "research_topic": run_classification["label"],
+            "classification": run_classification,
             "entities": entities,
+            "retrieved_documents": retrieved_documents,
+
+            "source": str(file_path),
+            "document_id": document_id,
+            "document_classification": document_classification,
+            "chunk_classifications": chunk_classifications,
             "entity_registry": registry_result,
             "document_count": len(documents),
             "chunk_count": len(chunks),
             "stored": True,
             "storage": storage_result,
-            "retrieved_documents": retrieved_documents,
         }
 
     def process_knowledge_base(
@@ -264,9 +322,16 @@ class ResearchPipeline:
                 folder_summary.get(folder_name, 0) + 1
             )
 
-            classification = result["classification"]["label"]
-            classification_summary[classification] = (
-                classification_summary.get(classification, 0) + 1
+            # Support both the new pipeline output and older test results.
+            document_classification = result.get(
+                "document_classification",
+                result.get("classification", {}),
+            )
+
+            label = document_classification.get("label", "OTHER")
+
+            classification_summary[label] = (
+                classification_summary.get(label, 0) + 1
             )
 
             total_chunks += result["chunk_count"]

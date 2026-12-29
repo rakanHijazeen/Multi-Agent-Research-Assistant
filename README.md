@@ -18,6 +18,7 @@ The main responsibilities include:
 - Research Knowledge Base Management
 - Entity Registry
 - Classification and NER Evaluation
+- Integration with the Shared State
 
 ## 2. Research Topic Classification
 
@@ -33,11 +34,14 @@ The Classification Agent classifies research documents into the following topics
 The topic classification uses TF-IDF features and cosine similarity to compare document text with predefined topic descriptions.
 
 The agent returns:
+
 - Predicted topic label
 - Confidence score based on cosine similarity
 - Similarity scores for the available topics
 
-The OTHER label is returned when the highest similarity score is below the classification threshold.
+The OTHER label is returned when the highest similarity score is below the classification threshold (0.10).
+
+The confidence score represents cosine similarity, not a calibrated probability.
 
 ## 3. Relevance Classification
 
@@ -71,6 +75,8 @@ The implementation uses a hybrid approach:
 - BERT model: `dslim/bert-base-NER` for person, organization, and location extraction.
 - Regular Expressions for date extraction.
 - A predefined dictionary for technology term extraction.
+
+Adjacent entity fragments of the same type are merged to improve entity extraction and avoid fragmented WordPiece outputs.
 
 Each extracted entity includes:
 
@@ -233,9 +239,35 @@ Processing workflow:
 
 The pipeline also supports processing all documents in the curated knowledge base.
 
-## 11. Evaluation
+## 11. Shared State Integration
 
-### Topic Classification Evaluation
+Role A integrates its pipeline outputs with the shared state used by the other project roles.
+
+The shared state is defined in:
+
+- `orchestration/state.py`
+- `orchestration/adapter.py`
+
+The adapter provides conversion functions to map Role A outputs into the shared data structures.
+
+The integration includes:
+
+- Research topic classification
+- Extracted entities
+- Retrieved documents
+- Document classification
+- Relevance labels
+- Citation metadata
+
+The pipeline was tested with the shared state version provided by Role B.
+
+Compatibility checks confirmed that the pipeline outputs match the expected shared state fields and structures.
+
+Any future changes to the shared state should be checked against the adapter and pipeline.
+
+## 12. Evaluation
+
+### 12.1 Topic Classification — Knowledge Base Evaluation
 
 The evaluation uses 15 research papers from the curated knowledge base, with their topic labels obtained from their corresponding knowledge base folders.
 
@@ -243,28 +275,75 @@ Results:
 
 - Total evaluated papers: 15
 - Accuracy: 100%
-- Precision: 1.00 for each evaluated topic
-- Recall: 1.00 for each evaluated topic
-- F1-score: 1.00 for each evaluated topic
+- Precision: 1.00 for each represented topic
+- Recall: 1.00 for each represented topic
+- F1-score: 1.00 for each represented topic
 
-Note: This is an initial in-knowledge-base evaluation. The papers are not an independent external test set, and further evaluation on unseen documents is required.
+Note: This is an initial in-knowledge-base evaluation. The papers are not an independent external test set. The OTHER class had no examples in this evaluation, so its performance was not measured.
 
-### Relevance Classification Evaluation
+### 12.2 External Topic Classification Evaluation
 
-The holdout evaluation uses 25 manually prepared examples.
+An additional evaluation was conducted using 15 examples from topics outside the five supported research categories.
+
+Results:
+
+- Total examples: 15
+- Correct OTHER predictions: 13
+- OTHER recall: 86.67%
+
+Two examples were incorrectly classified:
+
+- Cooking was classified as WATER_POLLUTION.
+- Astronomy was classified as AI_IN_EDUCATION.
+
+### 12.3 External Research Paper Evaluation
+
+Two real research papers outside the Knowledge Base were used to evaluate classification on external documents:
+
+- Healthcare and Medicine
+- Psychology
+
+Both papers were expected to be classified as OTHER.
+
+Results:
+
+| Paper | Expected | Predicted |
+|---|---|---|
+| Healthcare | OTHER | CYBERSECURITY |
+| Psychology | OTHER | CYBERSECURITY |
+
+Results:
+
+- Total papers: 2
+- Correct OTHER predictions: 0
+- OTHER recall: 0%
+
+This evaluation revealed a limitation in the current TF-IDF topic classification approach. The classifier assigned both external papers to CYBERSECURITY because their similarity scores exceeded the current threshold.
+
+The results are retained as evidence of the classifier's current limitations. Further validation and improvement of the classification method are needed.
+
+### 12.4 Relevance Classification Evaluation
+
+The relevance evaluation uses 25 manually prepared query-document examples:
+
+- Relevant examples: 20
+- Irrelevant examples: 5
 
 Results:
 
 - Accuracy: 88%
-- Macro Precision: 0.88
-- Macro Recall: 0.90
-- Macro F1-score: 0.88
+- Macro Precision: 0.81
+- Macro Recall: 0.93
+- Macro F1-score: 0.84
+- Weighted F1-score: 0.89
 
 The relevance threshold is -10.0.
 
-### Named Entity Recognition Evaluation
+The evaluation produced three false-negative predictions, where relevant examples were classified as irrelevant.
 
-The NER evaluation uses 25 manually labeled sentences.
+### 12.5 Named Entity Recognition Evaluation — Synthetic Examples
+
+The initial NER evaluation uses 25 manually labeled test sentences.
 
 Results:
 
@@ -275,17 +354,39 @@ Results:
 - Micro Recall: 0.9744
 - Micro F1-score: 0.987
 
-The evaluation includes five entity types: PERSON, ORGANIZATION, LOCATION, DATE, and TECHNOLOGY.
+The evaluation includes five entity types:
 
-### Evaluation Note
+PERSON, ORGANIZATION, LOCATION, DATE, and TECHNOLOGY.
+
+### 12.6 Named Entity Recognition Evaluation — Real Research Paper
+
+An additional NER evaluation was performed using seven manually annotated excerpts from a real research paper about Artificial Intelligence in Education.
+
+Results:
+
+- Evaluated excerpts: 7
+- True Positives: 26
+- False Positives: 0
+- False Negatives: 0
+- Micro Precision: 1.00
+- Micro Recall: 1.00
+- Micro F1-score: 1.00
+
+All evaluated entity types achieved a score of 1.00 for precision, recall, and F1-score.
+
+Note: This is a small evaluation sample from one research paper and should not be interpreted as a general NER performance benchmark.
+
+### 12.7 Evaluation Note
 
 The reported metrics are preliminary results based on small evaluation datasets.
 
-The topic classification evaluation uses the 15 curated knowledge base papers and their folder labels. The NER evaluation uses manually prepared sentences, while relevance evaluation uses manually prepared query-document examples.
+The topic classification evaluation uses the 15 curated knowledge base papers and their folder labels. External classification was tested using 15 out-of-scope examples and two real research papers.
+
+The NER evaluation uses both manually prepared sentences and manually annotated excerpts from one real research paper. Relevance evaluation uses manually prepared query-document examples.
 
 These results should not be considered evidence of generalization to all research documents. Larger and independent test datasets are required for reliable final evaluation.
 
-## 12. Testing
+## 13. Testing
 
 Run all project tests using:
 
@@ -312,7 +413,7 @@ The test suite covers:
 - Knowledge base processing
 - ChromaDB storage and retrieval
 
-## 13. Main Project Structure
+## 14. Main Project Structure
 
 ```text
 agents/
@@ -328,6 +429,11 @@ agents/
     entity_registry/
         registry.py
 
+orchestration/
+    __init__.py
+    adapter.py
+    state.py
+
 vector_store/
     chroma_store.py
 
@@ -341,13 +447,29 @@ knowledge_base/
 
 evaluation/
     classification_evaluation.py
+    classification_external_evaluation.py
+    classification_external_papers.py
     ner_evaluation.py
+    evaluate_ner_real_paper.py
     relevance_evaluation.py
     relevance_holdout_data.py
     cross_encoder_holdout_test.py
     cross_encoder_threshold_analysis.py
     cross_encoder_relevance_test.py
+    external_documents/
+        healthcare_paper.pdf
+        psychology_paper.pdf
     results/
+        classification_predictions.csv
+        classification_report.txt
+        classification_external_predictions.csv
+        classification_external_report.txt
+        classification_external_papers.csv
+        classification_external_papers_report.txt
+        ner_report.txt
+        ner_real_paper_report.txt
+        ner_real_paper_results.json
+        relevance_report.txt
 
 tests/
     test_chunker.py
@@ -362,7 +484,9 @@ sample_docs/
     sample.pdf
 ```
 
-## 14. Dependencies
+Note: External research PDFs, local ChromaDB data, and the generated entity registry are kept locally and are not included in Git.
+
+## 15. Dependencies
 
 Main libraries:
 
