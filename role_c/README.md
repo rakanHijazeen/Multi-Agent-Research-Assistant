@@ -22,14 +22,13 @@ for the live pipeline/state requires no changes to the agents themselves —
 only to how `GraphState` is populated before `analyzer` runs.
 
 **Shared State: now imported directly from `orchestration/state.py`
-(Role B / Aya), pushed and verified compatible.** Every Role C file that
-used to do `from role_c.state import GraphState` (`agents/analyzer.py`,
+(Role B / Aya).** Every Role C file that used to do
+`from role_c.state import GraphState` (`agents/analyzer.py`,
 `agents/writer.py`, `agents/critic.py`, `agents/illustration.py`,
 `graph.py`, `mock_data.py`) now does
 `from orchestration.state import GraphState`. The old local copy,
-`role_c/state.py`, has been deleted — one Shared State, not two. All 12
-tests pass unchanged against the real `orchestration.state.GraphState`.
-Field names match exactly: `query`, per-chunk `classification` inside
+`role_c/state.py`, has been deleted — one Shared State, not two. Field
+names match exactly: `query`, per-chunk `classification` inside
 `retrieved_documents`, `relevance`, `critic_scores` (the same four keys,
 0–100), `critic_feedback`, `critic_verdict`, `revision_count` (owned by
 the Writer — `orchestration/state.py`'s own comment confirms this), and
@@ -37,31 +36,34 @@ the Writer — `orchestration/state.py`'s own comment confirms this), and
 in the project (e.g. from `git pull` of Role B's branch/main) for Role C's
 imports to resolve** — it is not bundled inside this zip.
 
-⚠️ **Found while verifying the swap — not a Role C issue, flagging for
-Aya/the team:** `orchestration/graph.py`, `orchestration/stubs.py`, and
-`orchestration/research_agent.py` still use an older, different schema
-(a `ResearchState` class that no longer exists in `state.py`, `question`
-instead of `query`, a flat `sources`/`classifications` list instead of
-classification nested in `retrieved_documents`, `outline` as a list of
-dicts instead of markdown, `critic_notes` instead of `critic_feedback`,
-and `critic_scores` with only 2 keys on a 0–1 scale instead of the agreed
-4 keys on 0–100). Running `from orchestration.graph import build_graph`
-right now fails with
-`ImportError: cannot import name 'ResearchState' from 'orchestration.state'`.
-The orchestration README also still describes that older schema. None of
-this affects Role C's own code or tests (we only import `GraphState`,
-which is correct and stable) — it just means Role B's own graph/stubs
-need to be updated to match `state.py`/`adapter.py` before the team's
-full pipeline can run end-to-end.
+**Integration verified against Role B at commit `569819e`:** all 12 tests
+in `role_c/tests/test_pipeline.py` pass unchanged against the real
+`orchestration.state.GraphState` — no Role C code had to change, only the
+import. Running the integrated graph end-to-end on mock data gives
+`critic_verdict = APPROVE` with `revision_count = 0` (the mock draft is
+clean on the first pass); a separate run with a critic forced to always
+return `REVISE` confirms the loop stops after exactly `MAX_REVISIONS = 3`
+revisions, with `critic_verdict` still honestly `REVISE` (see §5).
 
-What still depends on the rest of the team:
-- The LLM to use — agents accept any `prompt -> text` callable (`llm=`), so
-  wiring in `ChatOpenAI`, `ChatAnthropic`, etc. is a one-line change per agent.
-  Until then, each agent falls back to a deterministic stub so the pipeline
-  runs offline with no API key.
-- The diffusion-model API for Illustration — same pattern, `image_generator=`
-  accepts any `prompt -> image_url` callable; currently stubbed, and the
-  output stays keyed as `image_url` either way (see §6).
+**`orchestration/graph.py` is the team's Main Graph** — the one the
+real pipeline runs end-to-end, wiring Role A → Role B's orchestration →
+Role C → Role D together. **`role_c/graph.py` is for Role C's own
+standalone testing** (see §9): it lets the Analyzer → Writer → Critic →
+Illustration loop be built and tested in isolation, without needing the
+rest of the team's nodes wired in. The two are not alternatives to each
+other — Role C's graph is a development/test harness, not a replacement
+for the Main Graph.
+
+**Still pending** (unchanged by this integration):
+- Real LLM integration — agents accept any `prompt -> text` callable
+  (`llm=`), so wiring in `ChatOpenAI`, `ChatAnthropic`, etc. is a one-line
+  change per agent. Until then, each agent falls back to a deterministic
+  stub so the pipeline runs offline with no API key.
+- Real diffusion-model API integration for Illustration — same pattern,
+  `image_generator=` accepts any `prompt -> image_url` callable; currently
+  stubbed, and the output stays keyed as `image_url` either way (see §6).
+- Testing against real data (all mock-data testing above is offline,
+  synthetic, and limited to the Solar Energy topic).
 
 ## 3. Analyzer Agent
 
@@ -191,11 +193,14 @@ stub/fake LLM callables.
 ## 9. Project Structure
 
 ```text
-orchestration/          # Role B / Aya — provides GraphState (imported, not owned here)
+orchestration/          # Role B / Aya — owns GraphState and the Main Graph
+    state.py             # Shared State, imported by Role C (not owned here)
+    graph.py              # the Main Graph — full pipeline, all four roles wired together
 role_c/
     mock_data.py
     retrieval_utils.py
-    graph.py
+    graph.py              # Role C's own graph — standalone test harness only,
+                           # not a substitute for orchestration/graph.py
     agents/
         analyzer.py
         writer.py
@@ -208,7 +213,7 @@ role_c/
 ## 10. Dependencies
 
 ```bash
-pip install langgraph langchain-core
+pip install langgraph langchain-core pytest
 ```
 
 (Add `langchain-openai` / `langchain-anthropic` once the team picks an LLM.)
