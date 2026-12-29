@@ -17,6 +17,7 @@ class Classification(TypedDict):
     chunk_id: str
     topic: str             # one of the 5 topics, or OTHER
     topic_confidence: float
+    doc_type: str          # research article, review, report, news, blog, or other
     relevance: str         # "relevant" or "irrelevant"
     relevance_score: float
 
