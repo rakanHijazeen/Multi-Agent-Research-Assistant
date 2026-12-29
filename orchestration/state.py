@@ -7,7 +7,7 @@ class SourceRecord(TypedDict):
     title: str
     url: str               # empty if unknown
     doi: str               # empty if unknown
-    published: str         # empty if unknown
+    published: str         # publication year as a string, e.g. "2025" (from Role A's publication_year); empty if unknown
     retrieval_rank: int    # position in search results
     retrieval_distance: float
 
@@ -15,11 +15,11 @@ class SourceRecord(TypedDict):
 class Classification(TypedDict):
     document_id: str
     chunk_id: str
-    topic: str             # one of the 5 topics, or OTHER
-    topic_confidence: float
-    doc_type: str          # research article, review, report, news, blog, or other
-    relevance: str         # "relevant" or "irrelevant"
-    relevance_score: float
+    topic: str             # SOLAR_ENERGY, ELECTRIC_VEHICLES, WATER_POLLUTION, AI_IN_EDUCATION, CYBERSECURITY or OTHER
+    topic_confidence: float  # Role A's "confidence"
+    doc_type: str          # OPTIONAL: not required by the course (doctor's answer); empty string if not classified
+    relevance: str         # "relevant" or "irrelevant" (Role A's "label")
+    relevance_score: float  # Role A's "score" (cross-encoder logit)
 
 
 class EntityMention(TypedDict):
@@ -29,7 +29,7 @@ class EntityMention(TypedDict):
     type: str              # PERSON, ORGANIZATION, LOCATION, DATE or TECHNOLOGY
     start: int
     end: int
-    method: str            # "transformer", "regex" or "dictionary"
+    method: str            # "transformer" (BERT), "rule" (dates, Role A's name), "dictionary" (technology terms); "stub" for test data
     score: float | None
     canonical_id: str      # empty until the entity registry assigns one
 
