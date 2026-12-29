@@ -24,6 +24,7 @@ class NERAgent:
         "neural network",
         "neural networks",
         "chatgpt",
+        "gpt-4",
         "transformer model",
         "transformer models",
         "solar energy",
@@ -61,6 +62,49 @@ class NERAgent:
             device=-1,
         )
 
+    def _merge_adjacent_entities(self, entities, text):
+        """Merge adjacent same-type entities split by the tokenizer."""
+
+        if not entities:
+            return []
+
+        entities = sorted(
+            entities,
+            key=lambda item: (item["start"], item["end"]),
+        )
+
+        merged = []
+
+        for entity in entities:
+            current = entity.copy()
+
+            if merged:
+                previous = merged[-1]
+
+                same_type = previous["type"] == current["type"]
+                adjacent_or_overlapping = (
+                    current["start"] <= previous["end"]
+                )
+
+                if same_type and adjacent_or_overlapping:
+                    previous["end"] = max(
+                        previous["end"],
+                        current["end"],
+                    )
+                    previous["text"] = text[
+                        previous["start"]:previous["end"]
+                    ]
+
+                    previous["score"] = max(
+                        previous["score"],
+                        current["score"],
+                    )
+                    continue
+
+            merged.append(current)
+
+        return merged
+
     def extract(self, text: str) -> list:
         """Extract entities and return them in a unified format."""
 
@@ -82,14 +126,22 @@ class NERAgent:
             entity_type = label_mapping.get(item["entity_group"])
 
             if entity_type:
+                start = item["start"]
+                end = item["end"]
+
+                # Use the original text to avoid WordPiece artifacts
+                # such as ##hen or ##ilfrid.
                 entities.append({
-                    "text": item["word"],
+                    "text": text[start:end],
                     "type": entity_type,
-                    "start": item["start"],
-                    "end": item["end"],
+                    "start": start,
+                    "end": end,
                     "score": float(item["score"]),
                     "method": "transformer",
                 })
+
+        # Merge adjacent fragments of the same entity type.
+        entities = self._merge_adjacent_entities(entities, text)
 
         # Extract dates using regular expressions.
         for match in self.DATE_PATTERN.finditer(text):

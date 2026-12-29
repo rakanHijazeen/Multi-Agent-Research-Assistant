@@ -1,0 +1,45 @@
+NER REAL PAPER EVALUATION
+============================================================
+Test samples: 7
+
+PERSON: Precision=1.0, Recall=1.0, F1=1.0
+ORGANIZATION: Precision=1.0, Recall=1.0, F1=1.0
+LOCATION: Precision=1.0, Recall=1.0, F1=1.0
+DATE: Precision=1.0, Recall=1.0, F1=1.0
+TECHNOLOGY: Precision=1.0, Recall=1.0, F1=1.0
+MICRO_AVERAGE: Precision=1.0, Recall=1.0, F1=1.0
+
+TOTAL COUNTS
+TP: 26
+FP: 0
+FN: 0
+
+DETAILED ERRORS
+
+Sample 1
+Missing: []
+Extra: []
+
+Sample 2
+Missing: []
+Extra: []
+
+Sample 3
+Missing: []
+Extra: []
+
+Sample 4
+Missing: []
+Extra: []
+
+Sample 5
+Missing: []
+Extra: []
+
+Sample 6
+Missing: []
+Extra: []
+
+Sample 7
+Missing: []
+Extra: []

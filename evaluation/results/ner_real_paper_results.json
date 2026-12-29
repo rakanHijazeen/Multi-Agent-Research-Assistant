@@ -1,0 +1,375 @@
+{
+    "dataset": "Real research paper excerpts",
+    "paper": "Artificial intelligence in education: A systematic literature review",
+    "number_of_samples": 7,
+    "entity_counts": {
+        "PERSON": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 0
+        },
+        "ORGANIZATION": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 0
+        },
+        "LOCATION": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 0
+        },
+        "DATE": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+        },
+        "TECHNOLOGY": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+        }
+    },
+    "metrics": {
+        "PERSON": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0
+        },
+        "ORGANIZATION": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0
+        },
+        "LOCATION": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0
+        },
+        "DATE": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0
+        },
+        "TECHNOLOGY": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0
+        },
+        "MICRO_AVERAGE": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0
+        }
+    },
+    "total": {
+        "true_positives": 26,
+        "false_positives": 0,
+        "false_negatives": 0
+    },
+    "detailed_results": [
+        {
+            "sample": 1,
+            "text": "Edwards School of Business, University of Saskatchewan, 25 Campus Drive, Saskatoon, SK, S7N 5A7, Canada",
+            "expected": [
+                {
+                    "text": "Edwards School of Business",
+                    "type": "ORGANIZATION"
+                },
+                {
+                    "text": "University of Saskatchewan",
+                    "type": "ORGANIZATION"
+                },
+                {
+                    "text": "Campus Drive",
+                    "type": "LOCATION"
+                },
+                {
+                    "text": "Saskatoon",
+                    "type": "LOCATION"
+                },
+                {
+                    "text": "SK",
+                    "type": "LOCATION"
+                },
+                {
+                    "text": "Canada",
+                    "type": "LOCATION"
+                }
+            ],
+            "predicted": [
+                {
+                    "text": "Edwards School of Business",
+                    "type": "ORGANIZATION",
+                    "method": "transformer"
+                },
+                {
+                    "text": "University of Saskatchewan",
+                    "type": "ORGANIZATION",
+                    "method": "transformer"
+                },
+                {
+                    "text": "Campus Drive",
+                    "type": "LOCATION",
+                    "method": "transformer"
+                },
+                {
+                    "text": "Saskatoon",
+                    "type": "LOCATION",
+                    "method": "transformer"
+                },
+                {
+                    "text": "SK",
+                    "type": "LOCATION",
+                    "method": "transformer"
+                },
+                {
+                    "text": "Canada",
+                    "type": "LOCATION",
+                    "method": "transformer"
+                }
+            ],
+            "missing": [],
+            "extra": []
+        },
+        {
+            "sample": 2,
+            "text": "Lazaridis School of Business & Economics, Wilfrid Laurier University, Ontario, N2L 3C5, Canada",
+            "expected": [
+                {
+                    "text": "Lazaridis School of Business & Economics",
+                    "type": "ORGANIZATION"
+                },
+                {
+                    "text": "Wilfrid Laurier University",
+                    "type": "ORGANIZATION"
+                },
+                {
+                    "text": "Ontario",
+                    "type": "LOCATION"
+                },
+                {
+                    "text": "Canada",
+                    "type": "LOCATION"
+                }
+            ],
+            "predicted": [
+                {
+                    "text": "Lazaridis School of Business & Economics",
+                    "type": "ORGANIZATION",
+                    "method": "transformer"
+                },
+                {
+                    "text": "Wilfrid Laurier University",
+                    "type": "ORGANIZATION",
+                    "method": "transformer"
+                },
+                {
+                    "text": "Ontario",
+                    "type": "LOCATION",
+                    "method": "transformer"
+                },
+                {
+                    "text": "Canada",
+                    "type": "LOCATION",
+                    "method": "transformer"
+                }
+            ],
+            "missing": [],
+            "extra": []
+        },
+        {
+            "sample": 3,
+            "text": "Khan Academy offers Khanmigo, an AI tutor harnessing GPT-4 capabilities, delivering personalized learning support.",
+            "expected": [
+                {
+                    "text": "Khan Academy",
+                    "type": "ORGANIZATION"
+                },
+                {
+                    "text": "GPT-4",
+                    "type": "TECHNOLOGY"
+                }
+            ],
+            "predicted": [
+                {
+                    "text": "Khan Academy",
+                    "type": "ORGANIZATION",
+                    "method": "transformer"
+                },
+                {
+                    "text": "GPT-4",
+                    "type": "TECHNOLOGY",
+                    "method": "dictionary"
+                }
+            ],
+            "missing": [],
+            "extra": []
+        },
+        {
+            "sample": 4,
+            "text": "Similarly, Duolingo, a language learning platform, uses sophisticated AI systems to improve learner experiences.",
+            "expected": [
+                {
+                    "text": "Duolingo",
+                    "type": "ORGANIZATION"
+                }
+            ],
+            "predicted": [
+                {
+                    "text": "Duolingo",
+                    "type": "ORGANIZATION",
+                    "method": "transformer"
+                }
+            ],
+            "missing": [],
+            "extra": []
+        },
+        {
+            "sample": 5,
+            "text": "Received 15 January 2024; Received in revised form 14 April 2024; Accepted 4 May 2024; Available online 9 May 2024.",
+            "expected": [
+                {
+                    "text": "15 January 2024",
+                    "type": "DATE"
+                },
+                {
+                    "text": "14 April 2024",
+                    "type": "DATE"
+                },
+                {
+                    "text": "4 May 2024",
+                    "type": "DATE"
+                },
+                {
+                    "text": "9 May 2024",
+                    "type": "DATE"
+                }
+            ],
+            "predicted": [
+                {
+                    "text": "15 January 2024",
+                    "type": "DATE",
+                    "method": "rule"
+                },
+                {
+                    "text": "14 April 2024",
+                    "type": "DATE",
+                    "method": "rule"
+                },
+                {
+                    "text": "4 May 2024",
+                    "type": "DATE",
+                    "method": "rule"
+                },
+                {
+                    "text": "9 May 2024",
+                    "type": "DATE",
+                    "method": "rule"
+                }
+            ],
+            "missing": [],
+            "extra": []
+        },
+        {
+            "sample": 6,
+            "text": "Typical examples of AI technologies include expert systems, neural networks (including machine learning and deep learning techniques), fuzzy logic, genetic algorithms, and intelligent agents.",
+            "expected": [
+                {
+                    "text": "neural networks",
+                    "type": "TECHNOLOGY"
+                },
+                {
+                    "text": "machine learning",
+                    "type": "TECHNOLOGY"
+                },
+                {
+                    "text": "deep learning",
+                    "type": "TECHNOLOGY"
+                }
+            ],
+            "predicted": [
+                {
+                    "text": "neural networks",
+                    "type": "TECHNOLOGY",
+                    "method": "dictionary"
+                },
+                {
+                    "text": "machine learning",
+                    "type": "TECHNOLOGY",
+                    "method": "dictionary"
+                },
+                {
+                    "text": "deep learning",
+                    "type": "TECHNOLOGY",
+                    "method": "dictionary"
+                }
+            ],
+            "missing": [],
+            "extra": []
+        },
+        {
+            "sample": 7,
+            "text": "Shan Wang, Fang Wang, Zhen Zhu, Jingxuan Wang, Tam Tran, Zhao Du",
+            "expected": [
+                {
+                    "text": "Shan Wang",
+                    "type": "PERSON"
+                },
+                {
+                    "text": "Fang Wang",
+                    "type": "PERSON"
+                },
+                {
+                    "text": "Zhen Zhu",
+                    "type": "PERSON"
+                },
+                {
+                    "text": "Jingxuan Wang",
+                    "type": "PERSON"
+                },
+                {
+                    "text": "Tam Tran",
+                    "type": "PERSON"
+                },
+                {
+                    "text": "Zhao Du",
+                    "type": "PERSON"
+                }
+            ],
+            "predicted": [
+                {
+                    "text": "Shan Wang",
+                    "type": "PERSON",
+                    "method": "transformer"
+                },
+                {
+                    "text": "Fang Wang",
+                    "type": "PERSON",
+                    "method": "transformer"
+                },
+                {
+                    "text": "Zhen Zhu",
+                    "type": "PERSON",
+                    "method": "transformer"
+                },
+                {
+                    "text": "Jingxuan Wang",
+                    "type": "PERSON",
+                    "method": "transformer"
+                },
+                {
+                    "text": "Tam Tran",
+                    "type": "PERSON",
+                    "method": "transformer"
+                },
+                {
+                    "text": "Zhao Du",
+                    "type": "PERSON",
+                    "method": "transformer"
+                }
+            ],
+            "missing": [],
+            "extra": []
+        }
+    ]
+}
