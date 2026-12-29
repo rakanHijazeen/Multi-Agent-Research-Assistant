@@ -12,6 +12,7 @@ from evaluation.relevance_evaluation import get_evaluation_data
 
 
 MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+THRESHOLD = -10.0
 
 
 def run_cross_encoder_test():
@@ -23,6 +24,7 @@ def run_cross_encoder_test():
 
     print("\nCROSS-ENCODER BINARY RELEVANCE TEST")
     print("=" * 65)
+    print(f"Threshold: {THRESHOLD}")
 
     for index, (query, document, expected_label) in enumerate(
         evaluation_data, start=1
@@ -35,8 +37,9 @@ def run_cross_encoder_test():
             else "relevant"
         )
 
-        # Preliminary diagnostic threshold, not a calibrated threshold.
-        predicted = "relevant" if score > 0 else "irrelevant"
+        predicted = (
+            "relevant" if score > THRESHOLD else "irrelevant"
+        )
 
         y_true.append(expected)
         y_pred.append(predicted)

@@ -36,3 +36,5 @@ vector_store/chroma_db/
 # OS files
 .DS_Store
 Thumbs.db
+# Generated entity registry
+data/entity_registry.json

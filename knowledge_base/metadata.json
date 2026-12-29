@@ -1,0 +1,138 @@
+
+{
+  "solar_energy/solar_energy_paper_01.pdf": {
+    "title": "A Comprehensive Review of Solar Photovoltaic Systems: Scope, Technologies, Applications, Progress, Challenges, and Recommendations",
+    "authors": ["Shoaib Ahmed", "Amjad Ali", "Jamshed Ahmed Ansari", "Sikandar Abdul Qadir", "Laveet Kumar"],
+    "publication_year": 2025,
+    "doi": "10.1109/ACCESS.2025.3558539",
+    "url": "https://doi.org/10.1109/ACCESS.2025.3558539",
+    "topic": "SOLAR_ENERGY",
+    "language": "en"
+  },
+  "solar_energy/solar_energy_paper_02.pdf": {
+    "title": "Efficiency and Sustainability in Solar Photovoltaic Systems: A Review of Key Factors and Innovative Technologies",
+    "authors": ["Luis Angel Iturralde Carrera", "Margarita G. Garcia-Barajas", "Carlos D. Constantino-Robles", "José M. Álvarez-Alvarado", "Yoisdel Castillo-Alvarez", "Juvenal Rodríguez-Reséndiz"],
+    "publication_year": 2025,
+    "doi": "10.3390/eng6030050",
+    "url": "https://doi.org/10.3390/eng6030050",
+    "topic": "SOLAR_ENERGY",
+    "language": "en"
+  },
+  "solar_energy/solar_energy_paper_03.pdf": {
+    "title": "A review of solar photovoltaic technologies: developments, challenges, and future perspectives",
+    "authors": ["Saeed Al-Ali", "Abdul Ghani Olabi", "Montaser Mahmoud"],
+    "publication_year": 2025,
+    "doi": "10.1016/j.ecmx.2025.101057",
+    "url": "https://doi.org/10.1016/j.ecmx.2025.101057",
+    "topic": "SOLAR_ENERGY",
+    "language": "en"
+  },
+  "electric_vehicles/electric_vehicles_paper_01.pdf": {
+    "title": "Exploring the state of electric vehicles: An evidence-based examination of current and future electric vehicle technologies and smart charging stations",
+    "authors": ["Youness Hakam", "Ahmed Gaga", "Benachir Elhadadi"],
+    "publication_year": 2024,
+    "doi": "10.1016/j.egyr.2024.04.002",
+    "url": "https://doi.org/10.1016/j.egyr.2024.04.002",
+    "topic": "ELECTRIC_VEHICLES",
+    "language": "en"
+  },
+  "electric_vehicles/electric_vehicles_paper_02.pdf": {
+    "title": "Electric Vehicle (EV) Review: Bibliometric Analysis of Electric Vehicle Trend, Policy, Lithium-Ion Battery, Battery Management, Charging Infrastructure, Smart Charging, and Electric Vehicle-to-Everything (V2X)",
+    "authors": ["Ibham Veza", "Mohd Syaifuddin", "Muhammad Idris", "Safarudin Gazali Herawan", "Abdulfatah Abdu Yusuf", "Islam Md Rizwanul Fattah"],
+    "publication_year": 2024,
+    "doi": "10.3390/en17153786",
+    "url": "https://doi.org/10.3390/en17153786",
+    "topic": "ELECTRIC_VEHICLES",
+    "language": "en"
+  },
+  "electric_vehicles/electric_vehicles_paper_03.pdf": {
+    "title": "A Comprehensive Review of Developments in Electric Vehicles Fast Charging Technology",
+    "authors": ["Ahmed Zentani", "Ali Almaktoof", "Mohamed T. Kahn"],
+    "publication_year": 2024,
+    "doi": "10.3390/app14114728",
+    "url": "https://doi.org/10.3390/app14114728",
+    "topic": "ELECTRIC_VEHICLES",
+    "language": "en"
+  },
+  "water_pollution/water_pollution_paper_01.pdf": {
+    "title": "Advances in machine learning and IoT for water quality monitoring: A comprehensive review",
+    "authors": ["Ismail Essamlali", "Hasna Nhaila", "Mohamed El Khaili"],
+    "publication_year": 2024,
+    "doi": "10.1016/j.heliyon.2024.e27920",
+    "url": "https://doi.org/10.1016/j.heliyon.2024.e27920",
+    "topic": "WATER_POLLUTION",
+    "language": "en"
+  },
+  "water_pollution/water_pollution_paper_02.pdf": {
+    "title": "In-situ optical water quality monitoring sensors—applications, challenges, and future opportunities",
+    "authors": ["Manish Kumar", "Kieran Khamis", "Rob Stevens", "David M. Hannah", "Chris Bradley"],
+    "publication_year": 2024,
+    "doi": "10.3389/frwa.2024.1380133",
+    "url": "https://doi.org/10.3389/frwa.2024.1380133",
+    "topic": "WATER_POLLUTION",
+    "language": "en"
+  },
+  "water_pollution/water_pollution_paper_03.pdf": {
+    "title": "A Comprehensive Review of Machine Learning for Water Quality Prediction over the Past Five Years",
+    "authors": ["Xiaohui Yan", "Tianqi Zhang", "Wenying Du", "Qingjia Meng", "Xinghan Xu", "Xiang Zhao"],
+    "publication_year": 2024,
+    "doi": "10.3390/jmse12010159",
+    "url": "https://doi.org/10.3390/jmse12010159",
+    "topic": "WATER_POLLUTION",
+    "language": "en"
+  },
+  "ai_in_education/ai_in_education_paper_01.pdf": {
+    "title": "Artificial intelligence in education: A systematic literature review",
+    "authors": ["Shan Wang", "Fang Wang", "Zhen Zhu", "Jingxuan Wang", "Tam Tran", "Zhao Du"],
+    "publication_year": 2024,
+    "doi": "10.1016/j.eswa.2024.124167",
+    "url": "https://doi.org/10.1016/j.eswa.2024.124167",
+    "topic": "AI_IN_EDUCATION",
+    "language": "en"
+  },
+  "ai_in_education/ai_in_education_paper_02.pdf": {
+    "title": "A systematic review of literature reviews on artificial intelligence in education (AIED): a roadmap to a future research agenda",
+    "authors": ["Muhammad Yasir Mustafa", "Ahmed Tlili", "Georgios Lampropoulos", "Ronghuai Huang", "Petar Jandrić", "Jialu Zhao", "Soheil Salha", "Lin Xu", "Santosh Panda", "Kinshuk", "Sonsoles López-Pernas", "Mohammed Saqr"],
+    "publication_year": 2024,
+    "doi": "10.1186/s40561-024-00350-5",
+    "url": "https://doi.org/10.1186/s40561-024-00350-5",
+    "topic": "AI_IN_EDUCATION",
+    "language": "en"
+  },
+  "ai_in_education/ai_in_education_paper_03.pdf": {
+    "title": "Systematic Review of Artificial Intelligence in Education: Trends, Benefits, and Challenges",
+    "authors": ["Juan Garzón", "Eddy Patiño", "Camilo Marulanda"],
+    "publication_year": 2025,
+    "doi": "10.3390/mti9080084",
+    "url": "https://doi.org/10.3390/mti9080084",
+    "topic": "AI_IN_EDUCATION",
+    "language": "en"
+  },
+  "cybersecurity/cybersecurity_paper_01.pdf": {
+    "title": "Artificial Intelligence-Based Anomaly Detection Technology over Encrypted Traffic: A Systematic Literature Review",
+    "authors": ["Il Hwan Ji", "Ju Hyeon Lee", "Min Ji Kang", "Woo Jin Park", "Seung Ho Jeon", "Jung Taek Seo"],
+    "publication_year": 2024,
+    "doi": "10.3390/s24030898",
+    "url": "https://doi.org/10.3390/s24030898",
+    "topic": "CYBERSECURITY",
+    "language": "en"
+  },
+  "cybersecurity/cybersecurity_paper_02.pdf": {
+    "title": "Unveiling machine learning strategies and considerations in intrusion detection systems: a comprehensive survey",
+    "authors": ["Ali Hussein Ali", "Maha Charfeddine", "Boudour Ammar", "Bassem Ben Hamed", "Faisal Albalwy", "Abdulrahman Alqarafi", "Amir Hussain"],
+    "publication_year": 2024,
+    "doi": "10.3389/fcomp.2024.1387354",
+    "url": "https://doi.org/10.3389/fcomp.2024.1387354",
+    "topic": "CYBERSECURITY",
+    "language": "en"
+  },
+  "cybersecurity/cybersecurity_paper_03.pdf": {
+    "title": "Advancing cybersecurity and privacy with artificial intelligence: current trends and future research directions",
+    "authors": ["Krishnashree Achuthan", "Sasangan Ramanathan", "Sethuraman Srinivas", "Raghu Raman"],
+    "publication_year": 2024,
+    "doi": "10.3389/fdata.2024.1497535",
+    "url": "https://doi.org/10.3389/fdata.2024.1497535",
+    "topic": "CYBERSECURITY",
+    "language": "en"
+  }
+}

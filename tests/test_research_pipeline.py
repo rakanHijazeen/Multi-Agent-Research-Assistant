@@ -1,4 +1,6 @@
 
+from pathlib import Path
+
 import pytest
 
 from langchain_core.documents import Document
@@ -126,3 +128,71 @@ def test_pipeline_returns_empty_retrieval_without_query(pipeline):
     result = pipeline.process_document("sample_docs/sample.txt")
 
     assert result["retrieved_documents"] == []
+
+
+def test_process_knowledge_base(pipeline, tmp_path, monkeypatch):
+    topics = [
+        "solar_energy",
+        "electric_vehicles",
+        "water_pollution",
+        "ai_in_education",
+        "cybersecurity",
+    ]
+
+    for topic in topics:
+        topic_folder = tmp_path / topic
+        topic_folder.mkdir()
+
+        for index in range(1, 4):
+            (topic_folder / f"paper_{index}.pdf").touch()
+
+    monkeypatch.setattr(
+        pipeline.loader,
+        "knowledge_base_path",
+        tmp_path,
+    )
+
+    def fake_process_document(
+        file_path,
+        research_query=None,
+        retrieval_k=3,
+    ):
+        topic = Path(file_path).parent.name
+
+        labels = {
+            "solar_energy": "SOLAR_ENERGY",
+            "electric_vehicles": "ELECTRIC_VEHICLES",
+            "water_pollution": "WATER_POLLUTION",
+            "ai_in_education": "AI_IN_EDUCATION",
+            "cybersecurity": "CYBERSECURITY",
+        }
+
+        return {
+            "classification": {"label": labels[topic]},
+            "chunk_count": 10,
+            "entities": [{"text": "Example"}],
+            "storage": {"added": 10, "skipped": 0},
+        }
+
+    monkeypatch.setattr(
+        pipeline,
+        "process_document",
+        fake_process_document,
+    )
+
+    result = pipeline.process_knowledge_base()
+
+    assert result["document_count"] == 15
+    assert result["chunk_count"] == 150
+    assert result["entity_count"] == 15
+    assert result["storage"]["added"] == 150
+    assert result["storage"]["skipped"] == 0
+
+    assert result["registry_entity_count"] == len(
+        pipeline.registry.get_all()
+    )
+
+    for topic in topics:
+        assert result["folder_summary"][topic] == 3
+
+    assert len(result["classification_summary"]) == 5

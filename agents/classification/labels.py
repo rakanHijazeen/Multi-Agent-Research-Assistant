@@ -11,8 +11,8 @@ CLASSIFICATION_LABELS = [
 ]
 
 RELEVANCE_LABELS = [
-    "RELEVANT",
-    "NOT_RELEVANT",
+    "relevant",
+    "irrelevant",
 ]
 
 ENTITY_TYPES = [

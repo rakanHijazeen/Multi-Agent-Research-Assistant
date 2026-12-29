@@ -1,0 +1,27 @@
+REAL RESEARCH PAPER CLASSIFICATION EVALUATION
+Total evaluated papers: 15
+Accuracy: 1.0000
+
+Classification Report:
+                   precision    recall  f1-score   support
+
+     SOLAR_ENERGY       1.00      1.00      1.00         3
+ELECTRIC_VEHICLES       1.00      1.00      1.00         3
+  WATER_POLLUTION       1.00      1.00      1.00         3
+  AI_IN_EDUCATION       1.00      1.00      1.00         3
+    CYBERSECURITY       1.00      1.00      1.00         3
+            OTHER       0.00      0.00      0.00         0
+
+         accuracy                           1.00        15
+        macro avg       0.83      0.83      0.83        15
+     weighted avg       1.00      1.00      1.00        15
+
+Confusion Matrix:
+[[3 0 0 0 0 0]
+ [0 3 0 0 0 0]
+ [0 0 3 0 0 0]
+ [0 0 0 3 0 0]
+ [0 0 0 0 3 0]
+ [0 0 0 0 0 0]]
+Label order:
+SOLAR_ENERGY, ELECTRIC_VEHICLES, WATER_POLLUTION, AI_IN_EDUCATION, CYBERSECURITY, OTHER
