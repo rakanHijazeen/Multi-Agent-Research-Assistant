@@ -1,0 +1,245 @@
+"""End-to-end tests of the Role C pipeline using mock data (no real LLM / API)."""
+
+import copy
+
+from role_c.graph import build_graph
+from role_c.mock_data import mock_state_solar_energy
+from role_c.retrieval_utils import filter_relevant
+from role_c.agents.analyzer import AnalyzerAgent
+from role_c.agents.writer import WriterAgent
+from role_c.agents.critic import CriticAgent, MAX_REVISIONS
+
+
+def test_filter_relevant():
+    docs = [
+        {"document_id": "a", "relevance": {"label": "relevant", "score": -1.0, "threshold": -10.0}},
+        {"document_id": "b", "relevance": {"label": "irrelevant", "score": -15.0, "threshold": -10.0}},
+        {"document_id": "c", "relevance": {}},  # empty relevance -> no label
+        {"document_id": "d"},  # relevance never set at all
+    ]
+
+    kept = filter_relevant(docs)
+
+    assert [doc["document_id"] for doc in kept] == ["a"]
+
+
+def test_analyzer_produces_outline():
+    state = mock_state_solar_energy()
+    result = AnalyzerAgent().run(state)
+    assert "outline" in result
+    assert "# Outline" in result["outline"]
+
+
+def test_writer_requires_outline():
+    state = mock_state_solar_energy()
+    try:
+        WriterAgent().run(state)
+        assert False, "Writer should require an outline first"
+    except ValueError:
+        pass
+
+
+def test_writer_excludes_irrelevant_documents():
+    state = mock_state_solar_energy()
+    state["outline"] = "# Outline\n## Introduction\n...\n"
+
+    # Mark one of the two mock sources irrelevant.
+    state["retrieved_documents"][1]["relevance"] = {
+        "label": "irrelevant", "score": -15.0, "threshold": -10.0,
+    }
+
+    result = WriterAgent().run(state)
+
+    # Only the one remaining relevant source should be cited.
+    assert len(result["citations"]) == 1
+    assert "Ahmed, R." in result["citations"][0]
+    # No dangling citation for the excluded source.
+    assert "[2]" not in result["draft"]
+
+
+def test_full_pipeline_end_to_end():
+    app = build_graph()
+    state = mock_state_solar_energy()
+
+    result = app.invoke(state)
+
+    assert result["critic_verdict"] == "APPROVE"
+    assert "critic_scores" in result
+    assert "final_report" in result
+    assert "References" in result["final_report"]
+    assert len(result["figures"]) == 1
+    assert len(result["citations"]) == len(state["retrieved_documents"])
+
+
+def test_critic_rejects_approve_missing_scores():
+    """An APPROVE with no scores block must not be trusted at face value."""
+
+    def malformed_llm(prompt):
+        return "VERDICT: APPROVE\nFEEDBACK: Great job.\n"
+
+    state = mock_state_solar_energy()
+    state["outline"] = "# Outline\n## Introduction\n...\n"
+    state["draft"] = "This report examines solar energy [1][2]."
+    state["citations"] = ["[1] Ahmed, R. (2023)...", "[2] Nasser, L. (2022)..."]
+
+    result = CriticAgent(llm=malformed_llm).run(state)
+    assert result["critic_verdict"] == "REVISE"
+
+
+def test_critic_catches_invalid_citation_number():
+    """A citation number with no matching source must force REVISE, even
+    when the (stub/real) LLM itself claimed APPROVE."""
+
+    def overclaiming_llm(prompt):
+        return (
+            "SCORES:\nrelevance: 90\ncitation_accuracy: 90\ncompleteness: 90\n"
+            "writing_quality: 90\nVERDICT: APPROVE\nFEEDBACK: Looks good.\n"
+        )
+
+    state = mock_state_solar_energy()
+    state["outline"] = "# Outline\n## Introduction\n...\n"
+    state["draft"] = "This report examines solar energy [1][2][3]."
+    state["citations"] = ["[1] Ahmed, R. (2023)...", "[2] Nasser, L. (2022)..."]  # no [3]
+
+    result = CriticAgent(llm=overclaiming_llm).run(state)
+    assert result["critic_verdict"] == "REVISE"
+    assert result["critic_scores"]["citation_accuracy"] == 0
+
+
+def test_critic_rejects_draft_with_no_citations():
+    """A draft that cites nothing must be rejected when sources exist,
+    even if the (stub/real) LLM itself said APPROVE."""
+
+    def approve_anyway(prompt):
+        return (
+            "SCORES:\nrelevance: 90\ncitation_accuracy: 90\ncompleteness: 90\n"
+            "writing_quality: 90\nVERDICT: APPROVE\nFEEDBACK: Looks good.\n"
+        )
+
+    state = mock_state_solar_energy()
+    state["outline"] = "# Outline\n## Introduction\n...\n"
+    state["draft"] = "This report examines solar energy in general terms."  # no [n] at all
+    state["citations"] = ["[1] Ahmed, R. (2023)...", "[2] Nasser, L. (2022)..."]
+
+    result = CriticAgent(llm=approve_anyway).run(state)
+    assert result["critic_verdict"] == "REVISE"
+    assert result["critic_scores"]["citation_accuracy"] == 0
+
+
+def test_critic_prompt_includes_source_content_not_just_citation_text():
+    """The Critic must see each source's actual excerpt (to check a claim
+    is really supported by it), not only the formatted citation string."""
+
+    captured_prompts = []
+
+    def capturing_llm(prompt):
+        captured_prompts.append(prompt)
+        return (
+            "SCORES:\nrelevance: 85\ncitation_accuracy: 90\ncompleteness: 80\n"
+            "writing_quality: 85\nVERDICT: APPROVE\nFEEDBACK: Looks good.\n"
+        )
+
+    state = mock_state_solar_energy()
+    state["outline"] = "# Outline\n## Introduction\n...\n"
+    state["draft"] = "Solar panels convert sunlight into electricity [1][2]."
+    state["citations"] = ["[1] Ahmed, R. (2023)...", "[2] Nasser, L. (2022)..."]
+
+    CriticAgent(llm=capturing_llm).run(state)
+
+    prompt = captured_prompts[0]
+    # The real excerpt text from mock_data's retrieved_documents, not just
+    # the authors/title citation string.
+    assert "photovoltaic effect" in prompt
+    assert "intermittency" in prompt
+
+
+def test_revision_count_reflects_actual_revisions():
+    """revision_count must equal how many times the Writer actually
+    revised, not how many times the Critic said REVISE (those used to be
+    off by one: the MAX_REVISIONS-th REVISE stopped the loop before the
+    Writer ever acted on that feedback)."""
+
+    def always_revise(prompt):
+        return (
+            "SCORES:\nrelevance: 20\ncitation_accuracy: 20\ncompleteness: 20\n"
+            "writing_quality: 20\nVERDICT: REVISE\nFEEDBACK: Not good enough.\n"
+        )
+
+    drafts_written = []
+
+    class CountingWriter(WriterAgent):
+        def run(self, state):
+            result = super().run(state)
+            drafts_written.append(result["draft"])
+            return result
+
+    critic = CriticAgent(llm=always_revise)
+    app = build_graph(writer=CountingWriter(), critic=critic)
+
+    result = app.invoke(mock_state_solar_energy())
+
+    # 1 initial draft + MAX_REVISIONS real revisions.
+    assert len(drafts_written) == MAX_REVISIONS + 1
+    assert result["revision_count"] == MAX_REVISIONS
+
+
+def test_revision_loop_runs_then_approves():
+    """A critic that REVISEs twice, then APPROVEs, should loop exactly twice."""
+
+    responses = iter([
+        "SCORES:\nrelevance: 40\ncitation_accuracy: 30\ncompleteness: 40\n"
+        "writing_quality: 50\nVERDICT: REVISE\nFEEDBACK: Add more citations.\n",
+        "SCORES:\nrelevance: 60\ncitation_accuracy: 50\ncompleteness: 60\n"
+        "writing_quality: 60\nVERDICT: REVISE\nFEEDBACK: Still thin on evidence.\n",
+        "SCORES:\nrelevance: 90\ncitation_accuracy: 90\ncompleteness: 90\n"
+        "writing_quality: 90\nVERDICT: APPROVE\nFEEDBACK: Looks good.\n",
+    ])
+
+    critic = CriticAgent(llm=lambda prompt: next(responses))
+    app = build_graph(critic=critic)
+
+    result = app.invoke(mock_state_solar_energy())
+
+    assert result["critic_verdict"] == "APPROVE"
+    assert result["revision_count"] == 2
+    assert "⚠️" not in result["final_report"]
+
+
+def test_revision_limit_is_honest_not_a_fake_approval():
+    """A critic that always says REVISE must stop after MAX_REVISIONS,
+    without the pipeline pretending the draft was actually approved."""
+
+    def always_revise(prompt):
+        return (
+            "SCORES:\nrelevance: 20\ncitation_accuracy: 20\ncompleteness: 20\n"
+            "writing_quality: 20\nVERDICT: REVISE\nFEEDBACK: Not good enough.\n"
+        )
+
+    critic = CriticAgent(llm=always_revise)
+    app = build_graph(critic=critic)
+
+    result = app.invoke(mock_state_solar_energy())
+
+    # The pipeline must still terminate...
+    assert "final_report" in result
+    # ...but the Critic's honest verdict is preserved, not overwritten.
+    assert result["critic_verdict"] == "REVISE"
+    assert result["revision_count"] == MAX_REVISIONS
+    # ...and the final report says so plainly.
+    assert "revision limit" in result["final_report"].lower()
+
+
+if __name__ == "__main__":
+    test_filter_relevant()
+    test_analyzer_produces_outline()
+    test_writer_requires_outline()
+    test_writer_excludes_irrelevant_documents()
+    test_full_pipeline_end_to_end()
+    test_critic_rejects_approve_missing_scores()
+    test_critic_catches_invalid_citation_number()
+    test_critic_rejects_draft_with_no_citations()
+    test_critic_prompt_includes_source_content_not_just_citation_text()
+    test_revision_count_reflects_actual_revisions()
+    test_revision_loop_runs_then_approves()
+    test_revision_limit_is_honest_not_a_fake_approval()
+    print("All Role C pipeline tests passed.")
