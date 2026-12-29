@@ -1,79 +1,123 @@
-"""Converts Role A's outputs into the shared state schema (orchestration/state.py).
+"""Converts Role A's outputs into the unified state (orchestration/state.py).
 
-Role A's functions return plain dicts with their own key names. The functions
-here rename those keys to the schema's names and fill in fields Role A does
-not produce. Nothing here imports Role A's code, so this file stays light.
+Role A's functions return plain dicts with their own key names. These
+functions rename keys, attach chunk text, and nest relevance inside each
+retrieved document, which is the shape Role C's agents read.
 """
 
-from orchestration.state import Classification, EntityMention, SourceRecord
+from typing import Optional
 
 
-def to_classification(topic_result, relevance_result, document_id, chunk_id, doc_type=""):
-    """Combine ClassificationAgent.classify() and classify_relevance() into one record.
+def to_classification(topic_result):
+    """ClassificationAgent.classify() output -> per-chunk Classification."""
+    return {
+        "label": topic_result["label"],
+        "confidence": float(topic_result["confidence"]),
+        "scores": dict(topic_result["scores"]),
+    }
 
-    topic_result:     {"label", "confidence", "scores"}  (from classify)
-    relevance_result: {"label", "score", "threshold"}     (from classify_relevance)
+
+def compute_run_classification(retrieved_documents):
+    """Run-level topic from the relevant chunks.
+
+    Most common label wins; ties go to the higher mean confidence.
+    If no chunk is marked relevant (or none has a relevance label because no
+    query was given), all chunks are used. Returns None when there are no chunks.
     """
-    return Classification(
-        document_id=document_id,
-        chunk_id=chunk_id,
-        topic=topic_result["label"],
-        topic_confidence=float(topic_result["confidence"]),
-        doc_type=doc_type,  # optional; empty unless a doc type classifier exists
-        relevance=relevance_result["label"],
-        relevance_score=float(relevance_result["score"]),
+    relevant = [d for d in retrieved_documents
+                if d["relevance"]["label"] == "relevant"]
+    pool = relevant or retrieved_documents
+    if not pool:
+        return None
+
+    groups = {}
+    for doc in pool:
+        groups.setdefault(doc["classification"]["label"], []).append(doc["classification"])
+
+    label, items = max(
+        groups.items(),
+        key=lambda kv: (len(kv[1]), sum(c["confidence"] for c in kv[1]) / len(kv[1])),
     )
+    first_scores = items[0]["scores"]
+    return {
+        "label": label,
+        "confidence": sum(c["confidence"] for c in items) / len(items),
+        "scores": dict(first_scores),
+    }
+
+
+def to_relevance(relevance_result: Optional[dict]):
+    """ClassificationAgent.classify_relevance() output -> relevance.
+
+    With no research query, relevance cannot be computed, so the fields stay
+    empty. Consumers must treat "" as not relevant.
+    """
+    if relevance_result is None:
+        return {"label": "", "score": None, "threshold": None}
+    return {
+        "label": relevance_result["label"],
+        "score": float(relevance_result["score"]),
+        "threshold": float(relevance_result["threshold"]),
+    }
+
+
+def to_retrieved_document(hit_metadata, content, rank, distance, topic_result, relevance_result=None):
+    """One ResearchVectorStore.search() hit -> one RetrievedDocument.
+
+    hit_metadata: the chunk's metadata dict. Missing values become None.
+    topic_result: ClassificationAgent.classify() output for this chunk.
+    """
+    year = hit_metadata.get("publication_year")
+    title = hit_metadata.get("title")
+    doi = hit_metadata.get("doi")
+    url = hit_metadata.get("url")
+    return {
+        "source": hit_metadata.get("source", ""),
+        "document_id": hit_metadata.get("document_id"),
+        "chunk_id": hit_metadata.get("chunk_id"),
+        "chunk_index": hit_metadata.get("chunk_index"),
+        "content": content,
+        "retrieval_rank": int(rank),
+        "retrieval_distance": float(distance),
+        "retrieval_score_type": "chroma_distance",
+        "citation": _citation_text(title, year, doi),
+        "citation_title": title,
+        "citation_authors": hit_metadata.get("authors"),
+        "citation_year": int(year) if year is not None else None,
+        "citation_doi": doi,
+        "citation_url": url,
+        "page": hit_metadata.get("page"),
+        "start_char": hit_metadata.get("start_char"),
+        "end_char": hit_metadata.get("end_char"),
+        "classification": to_classification(topic_result),
+        "relevance": to_relevance(relevance_result),
+    }
 
 
 def to_entities(ner_results, document_id, chunk_id):
-    """Convert NERAgent.extract() output to EntityMention records.
-
-    canonical_id is left empty here; the entity registry fills it in later.
-    """
-    entities = []
-    for item in ner_results:
-        entities.append(EntityMention(
-            document_id=document_id,
-            chunk_id=chunk_id,
-            text=item["text"],
-            type=item["type"],
-            start=int(item["start"]),
-            end=int(item["end"]),
-            method=item["method"],
-            score=item["score"],  # float for transformer results, None otherwise
-            canonical_id="",
-        ))
-    return entities
+    """NERAgent.extract() output -> Entity records. canonical_id is set later by the registry."""
+    return [
+        {
+            "text": item["text"],
+            "type": item["type"],
+            "start": int(item["start"]),
+            "end": int(item["end"]),
+            "score": item["score"],
+            "method": item["method"],
+            "document_id": document_id,
+            "chunk_id": chunk_id,
+            "canonical_id": "",
+        }
+        for item in ner_results
+    ]
 
 
-def to_source(metadata, document_id, chunk_ids, retrieval_rank, retrieval_distance):
-    """Build a SourceRecord from one search hit's metadata.
-
-    metadata: the chunk's metadata dict from ResearchVectorStore.search().
-    Missing values become empty strings, as the schema requires.
-    """
-    year = metadata.get("publication_year")
-    return SourceRecord(
-        document_id=document_id,
-        chunk_ids=list(chunk_ids),
-        title=metadata.get("title", ""),
-        url=metadata.get("url", ""),
-        doi=metadata.get("doi", ""),
-        published=str(year) if year is not None else "",
-        retrieval_rank=int(retrieval_rank),
-        retrieval_distance=float(retrieval_distance),
-    )
-
-
-if __name__ == "__main__":
-    # Made-up example with Role A's key names, to check the conversion.
-    topic = {"label": "SOLAR_ENERGY", "confidence": 0.69, "scores": {"SOLAR_ENERGY": 0.69}}
-    relevance = {"label": "relevant", "score": 3.85, "threshold": -10.0}
-    print(to_classification(topic, relevance, "doc-1", "doc-1-chunk-0"))
-
-    ner = [{"text": "Solar energy", "type": "TECHNOLOGY", "start": 0, "end": 12,
-            "score": None, "method": "dictionary"}]
-    print(to_entities(ner, "doc-1", "doc-1-chunk-0"))
-
-    meta = {"title": "A Review", "doi": "10.1/x", "url": "https://doi.org/10.1/x", "publication_year": 2025}
-    print(to_source(meta, "doc-1", ["doc-1-chunk-0"], 1, 0.42))
+def _citation_text(title, year, doi):
+    parts = []
+    if title:
+        parts.append(title)
+    if year is not None:
+        parts.append(f"({year})")
+    if doi:
+        parts.append(f"DOI: {doi}")
+    return ". ".join(parts) if parts else None

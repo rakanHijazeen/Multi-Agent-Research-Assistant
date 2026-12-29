@@ -1,80 +1,103 @@
-from typing import Literal, TypedDict
+"""Shared state for the whole pipeline (Roles A, B, C, D).
 
+Field names follow Role C's GraphState, since Role C's agents and tests
+already use them. Role B's research and browser fields are added.
+Team decision needed: agree on this file before anyone else changes it.
+"""
 
-class SourceRecord(TypedDict):
-    document_id: str       # from Role A's chunk metadata
-    chunk_ids: list[str]   # chunks used from this document
-    title: str
-    url: str               # empty if unknown
-    doi: str               # empty if unknown
-    published: str         # publication year as a string, e.g. "2025" (from Role A's publication_year); empty if unknown
-    retrieval_rank: int    # position in search results
-    retrieval_distance: float
+from typing import Dict, List, Literal, Optional, TypedDict
 
 
 class Classification(TypedDict):
-    document_id: str
-    chunk_id: str
-    topic: str             # SOLAR_ENERGY, ELECTRIC_VEHICLES, WATER_POLLUTION, AI_IN_EDUCATION, CYBERSECURITY or OTHER
-    topic_confidence: float  # Role A's "confidence"
-    doc_type: str          # OPTIONAL: not required by the course (doctor's answer); empty string if not classified
-    relevance: str         # "relevant" or "irrelevant" (Role A's "label")
-    relevance_score: float  # Role A's "score" (cross-encoder logit)
+    label: str                     # SOLAR_ENERGY, ELECTRIC_VEHICLES, WATER_POLLUTION, AI_IN_EDUCATION, CYBERSECURITY or OTHER
+    confidence: float
+    scores: Dict[str, float]
 
 
-class EntityMention(TypedDict):
-    document_id: str
-    chunk_id: str
+class Relevance(TypedDict):
+    label: str                     # "relevant", "irrelevant", or "" when no query was given
+    score: Optional[float]         # None when no query was given
+    threshold: Optional[float]
+
+
+class RetrievedDocument(TypedDict, total=False):
+    source: str
+    document_id: Optional[str]
+    chunk_id: Optional[str]
+    chunk_index: Optional[int]
+    content: str                   # the chunk text, needed by Writer and Critic
+    retrieval_rank: Optional[int]
+    retrieval_distance: Optional[float]
+    retrieval_score_type: Optional[str]
+    citation: Optional[str]
+    citation_title: Optional[str]
+    citation_authors: Optional[str]
+    citation_year: Optional[int]   # int, from publication_year
+    citation_doi: Optional[str]
+    citation_url: Optional[str]
+    page: Optional[int]
+    start_char: Optional[int]
+    end_char: Optional[int]
+    classification: Classification  # per-chunk topic
+    relevance: Relevance
+
+
+class Entity(TypedDict, total=False):
     text: str
-    type: str              # PERSON, ORGANIZATION, LOCATION, DATE or TECHNOLOGY
+    type: str                      # PERSON, ORGANIZATION, LOCATION, DATE or TECHNOLOGY
     start: int
     end: int
-    method: str            # "transformer" (BERT), "rule" (dates, Role A's name), "dictionary" (technology terms); "stub" for test data
-    score: float | None
-    canonical_id: str      # empty until the entity registry assigns one
+    score: Optional[float]
+    method: str                    # "transformer", "rule" or "dictionary"; "stub" for test data
+    document_id: Optional[str]
+    chunk_id: Optional[str]
+    canonical_id: str              # empty until the entity registry assigns one
+
+
+class Figure(TypedDict, total=False):
+    image_url: str                 # Role C's name (was "path")
+    caption: str
+    section: str
+    prompt: str
 
 
 class ReactStep(TypedDict):
     thought: str
-    action: str            # tool name, or "finish"
+    action: str                    # tool name, or "finish"
     action_input: str
     observation: str
 
 
-class Section(TypedDict):
-    heading: str
-    claims: list[str]
-    source_ids: list[str]
+class GraphState(TypedDict, total=False):
+    # --- Inputs ---
+    query: str                     # the research question; empty if none was given
+    research_topic: str            # the run's main topic label
+    classification: Classification
+    entities: List[Entity]
+    retrieved_documents: List[RetrievedDocument]
 
+    # --- Role B: research ---
+    plan: List[str]
+    react_steps: List[ReactStep]
 
-class Figure(TypedDict):
-    path: str
-    caption: str
-    section: str
-
-
-class RunMetrics(TypedDict):
-    node_seconds: dict[str, float]
-    llm_tokens: int
-    llm_cost_usd: float
-    react_steps: int
-    model_type: str        # "MoE" or "dense"
-
-
-class ResearchState(TypedDict, total=False):
-    question: str
-    plan: list[str]
-    sources: list[SourceRecord]
-    classifications: list[Classification]
-    entities: list[EntityMention]
-    react_steps: list[ReactStep]
-    browser_results: list[dict]
-    outline: list[Section]
+    # --- Role C: Analyzer and Writer ---
+    outline: str                   # markdown
     draft: str
+    citations: List[str]
+
+    # --- Role C: Critic and revision loop (Writer owns revision_count) ---
+    critic_scores: Dict[str, int]  # relevance, citation_accuracy, completeness, writing_quality (0-100)
+    critic_feedback: str
     critic_verdict: Literal["APPROVE", "REVISE", ""]
-    critic_notes: str
-    critic_scores: dict[str, float]
     revision_count: int
-    figures: list[Figure]
-    metrics: RunMetrics
+
+    # --- Role C: Illustration and final report ---
+    figures: List[Figure]
+    final_report: str
+
+    # --- Role B: browser ---
+    browser_results: List[dict]
+
+    # --- Run info ---
+    metrics: dict
     status: str
