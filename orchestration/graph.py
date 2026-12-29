@@ -3,10 +3,10 @@ from langgraph.graph import StateGraph, START, END
 from orchestration.llm_config import MAX_REVISIONS
 from orchestration.state import ResearchState
 from orchestration import stubs
+from orchestration.research_agent import research_agent
 
 
 def route_after_critic(state):
-    # Loop back to the Writer only on REVISE and only while under the limit.
     if state.get("critic_verdict") == "REVISE" and state.get("revision_count", 0) < MAX_REVISIONS:
         return "revise"
     return "illustration"
@@ -15,7 +15,9 @@ def route_after_critic(state):
 def build_graph():
     graph = StateGraph(ResearchState)
 
-    graph.add_node("research", stubs.research_stub)
+    graph.add_node("research", research_agent)
+    graph.add_node("classification", stubs.classification_stub)
+    graph.add_node("ner", stubs.ner_stub)
     graph.add_node("analyzer", stubs.analyzer_stub)
     graph.add_node("writer", stubs.writer_stub)
     graph.add_node("critic", stubs.critic_stub)
@@ -24,7 +26,9 @@ def build_graph():
     graph.add_node("browser", stubs.browser_stub)
 
     graph.add_edge(START, "research")
-    graph.add_edge("research", "analyzer")
+    graph.add_edge("research", "classification")
+    graph.add_edge("classification", "ner")
+    graph.add_edge("ner", "analyzer")
     graph.add_edge("analyzer", "writer")
     graph.add_edge("writer", "critic")
     graph.add_conditional_edges("critic", route_after_critic, {

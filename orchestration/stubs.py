@@ -77,3 +77,28 @@ def illustration_stub(state):
 
 def browser_stub(state):
     return {"browser_results": []}
+
+
+def classification_stub(state):
+    return {"classifications": [{
+        "document_id": "doc-stub-1",
+        "chunk_id": "chunk-stub-1",
+        "topic": "SOLAR_ENERGY",
+        "topic_confidence": 0.9,
+        "relevance": "relevant",
+        "relevance_score": 0.9,
+    }]}
+
+
+def ner_stub(state):
+    return {"entities": [{
+        "document_id": "doc-stub-1",
+        "chunk_id": "chunk-stub-1",
+        "text": "Stub Entity",
+        "type": "ORGANIZATION",
+        "start": 0,
+        "end": 11,
+        "method": "stub",
+        "score": None,
+        "canonical_id": "",
+    }]}
