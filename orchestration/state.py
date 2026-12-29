@@ -45,8 +45,8 @@ class RetrievedDocument(TypedDict, total=False):
 class Entity(TypedDict, total=False):
     text: str
     type: str                      # PERSON, ORGANIZATION, LOCATION, DATE or TECHNOLOGY
-    start: int
-    end: int
+    start: int                     # page-relative offset (chunk start + offset within chunk)
+    end: int                       # page-relative offset
     score: Optional[float]
     method: str                    # "transformer", "rule" or "dictionary"; "stub" for test data
     document_id: Optional[str]

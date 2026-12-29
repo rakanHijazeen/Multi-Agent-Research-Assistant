@@ -24,25 +24,30 @@ def compute_run_classification(retrieved_documents):
     If no chunk is marked relevant (or none has a relevance label because no
     query was given), all chunks are used. Returns None when there are no chunks.
     """
-    relevant = [d for d in retrieved_documents
-                if d["relevance"]["label"] == "relevant"]
+    relevant = [
+        doc for doc in retrieved_documents
+        if (doc.get("relevance") or {}).get("label") == "relevant"
+    ]
     pool = relevant or retrieved_documents
     if not pool:
         return None
 
     groups = {}
     for doc in pool:
-        groups.setdefault(doc["classification"]["label"], []).append(doc["classification"])
+        classification = doc["classification"]
+        groups.setdefault(classification["label"], []).append(classification)
 
     label, items = max(
         groups.items(),
-        key=lambda kv: (len(kv[1]), sum(c["confidence"] for c in kv[1]) / len(kv[1])),
+        key=lambda item: (
+            len(item[1]),
+            sum(x["confidence"] for x in item[1]) / len(item[1]),
+        ),
     )
-    first_scores = items[0]["scores"]
     return {
         "label": label,
-        "confidence": sum(c["confidence"] for c in items) / len(items),
-        "scores": dict(first_scores),
+        "confidence": sum(item["confidence"] for item in items) / len(items),
+        "scores": dict(items[0]["scores"]),
     }
 
 
@@ -61,7 +66,14 @@ def to_relevance(relevance_result: Optional[dict]):
     }
 
 
-def to_retrieved_document(hit_metadata, content, rank, distance, topic_result, relevance_result=None):
+def to_retrieved_document(
+    hit_metadata,
+    content,
+    rank,
+    distance,
+    topic_result,
+    relevance_result=None,
+):
     """One ResearchVectorStore.search() hit -> one RetrievedDocument.
 
     hit_metadata: the chunk's metadata dict. Missing values become None.
@@ -71,6 +83,33 @@ def to_retrieved_document(hit_metadata, content, rank, distance, topic_result, r
     title = hit_metadata.get("title")
     doi = hit_metadata.get("doi")
     url = hit_metadata.get("url")
+
+    authors = (
+        hit_metadata.get("citation_authors")
+        or hit_metadata.get("authors")
+        or hit_metadata.get("author")
+    )
+    if isinstance(authors, list):
+        authors = ", ".join(str(author) for author in authors)
+
+    try:
+        citation_year = int(year) if year is not None else None
+    except (TypeError, ValueError):
+        citation_year = None
+
+    citation_parts = []
+    if authors:
+        citation_parts.append(str(authors))
+    if year is not None:
+        citation_parts.append(f"({year})")
+    if title:
+        citation_parts.append(f"{title}.")
+    if doi:
+        citation_parts.append(f"DOI: {doi}")
+    elif url:
+        citation_parts.append(f"URL: {url}")
+    citation = " ".join(citation_parts) if citation_parts else None
+
     return {
         "source": hit_metadata.get("source", ""),
         "document_id": hit_metadata.get("document_id"),
@@ -80,10 +119,10 @@ def to_retrieved_document(hit_metadata, content, rank, distance, topic_result, r
         "retrieval_rank": int(rank),
         "retrieval_distance": float(distance),
         "retrieval_score_type": "chroma_distance",
-        "citation": _citation_text(title, year, doi),
+        "citation": citation,
         "citation_title": title,
-        "citation_authors": hit_metadata.get("authors"),
-        "citation_year": int(year) if year is not None else None,
+        "citation_authors": authors,
+        "citation_year": citation_year,
         "citation_doi": doi,
         "citation_url": url,
         "page": hit_metadata.get("page"),
@@ -95,14 +134,19 @@ def to_retrieved_document(hit_metadata, content, rank, distance, topic_result, r
 
 
 def to_entities(ner_results, document_id, chunk_id):
-    """NERAgent.extract() output -> Entity records. canonical_id is set later by the registry."""
+    """NERAgent.extract() output -> Entity records.
+
+    start and end must be page-relative. Role A's pipeline shifts them before
+    calling this function, when chunk offsets are known. canonical_id is set later
+    by the entity registry.
+    """
     return [
         {
             "text": item["text"],
             "type": item["type"],
             "start": int(item["start"]),
             "end": int(item["end"]),
-            "score": item["score"],
+            "score": item.get("score"),
             "method": item["method"],
             "document_id": document_id,
             "chunk_id": chunk_id,
@@ -110,14 +154,3 @@ def to_entities(ner_results, document_id, chunk_id):
         }
         for item in ner_results
     ]
-
-
-def _citation_text(title, year, doi):
-    parts = []
-    if title:
-        parts.append(title)
-    if year is not None:
-        parts.append(f"({year})")
-    if doi:
-        parts.append(f"DOI: {doi}")
-    return ". ".join(parts) if parts else None
