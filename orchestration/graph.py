@@ -1,43 +1,52 @@
+"""Full pipeline: Research -> Classification -> NER -> Analyzer -> Writer -> Critic -> (loop | Illustration) -> Browser.
+
+Roles A and B supply the research, classification and NER nodes. Role C
+supplies the Analyzer, Writer, Critic and Illustration agents (role_c/).
+The Writer owns revision_count; route_after_critic enforces the cap of 3.
+"""
+
 from langgraph.graph import StateGraph, START, END
 
-from orchestration.llm_config import MAX_REVISIONS
-from orchestration.state import ResearchState
-from orchestration import stubs
-from orchestration.research_agent import research_agent
+from orchestration.state import GraphState
 from orchestration.metrics import timed
+from orchestration.research_agent import research_agent
+from orchestration.stubs import classification_node, ner_node, browser_stub
+
+from role_c.agents.analyzer import AnalyzerAgent
+from role_c.agents.writer import WriterAgent
+from role_c.agents.critic import CriticAgent, route_after_critic
+from role_c.agents.illustration import IllustrationAgent
 
 
-def route_after_critic(state):
-    if state.get("critic_verdict") == "REVISE" and state.get("revision_count", 0) < MAX_REVISIONS:
-        return "revise"
-    return "illustration"
+def build_graph(analyzer=None, writer=None, critic=None, illustration=None):
+    analyzer = analyzer or AnalyzerAgent()
+    writer = writer or WriterAgent()
+    critic = critic or CriticAgent()
+    illustration = illustration or IllustrationAgent()
 
+    workflow = StateGraph(GraphState)
 
-def build_graph():
-    graph = StateGraph(ResearchState)
+    workflow.add_node("research", timed("research")(research_agent))
+    workflow.add_node("classification", timed("classification")(classification_node))
+    workflow.add_node("ner", timed("ner")(ner_node))
+    workflow.add_node("analyzer", timed("analyzer")(analyzer.run))
+    workflow.add_node("writer", timed("writer")(writer.run))
+    workflow.add_node("critic", timed("critic")(critic.run))
+    workflow.add_node("illustration", timed("illustration")(illustration.run))
+    workflow.add_node("browser", timed("browser")(browser_stub))
 
-    graph.add_node("research", timed("research")(research_agent))
-    graph.add_node("classification", timed("classification")(stubs.classification_stub))
-    graph.add_node("ner", timed("ner")(stubs.ner_stub))
-    graph.add_node("analyzer", timed("analyzer")(stubs.analyzer_stub))
-    graph.add_node("writer", timed("writer")(stubs.writer_stub))
-    graph.add_node("critic", timed("critic")(stubs.critic_stub))
-    graph.add_node("revise", stubs.revise_stub)
-    graph.add_node("illustration", timed("illustration")(stubs.illustration_stub))
-    graph.add_node("browser", timed("browser")(stubs.browser_stub))
+    workflow.add_edge(START, "research")
+    workflow.add_edge("research", "classification")
+    workflow.add_edge("classification", "ner")
+    workflow.add_edge("ner", "analyzer")
+    workflow.add_edge("analyzer", "writer")
+    workflow.add_edge("writer", "critic")
+    workflow.add_conditional_edges(
+        "critic",
+        route_after_critic,
+        {"writer": "writer", "illustration": "illustration"},
+    )
+    workflow.add_edge("illustration", "browser")
+    workflow.add_edge("browser", END)
 
-    graph.add_edge(START, "research")
-    graph.add_edge("research", "classification")
-    graph.add_edge("classification", "ner")
-    graph.add_edge("ner", "analyzer")
-    graph.add_edge("analyzer", "writer")
-    graph.add_edge("writer", "critic")
-    graph.add_conditional_edges("critic", route_after_critic, {
-        "revise": "revise",
-        "illustration": "illustration",
-    })
-    graph.add_edge("revise", "writer")
-    graph.add_edge("illustration", "browser")
-    graph.add_edge("browser", END)
-
-    return graph.compile()
+    return workflow.compile()
