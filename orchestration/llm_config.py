@@ -1,14 +1,60 @@
+"""LLM settings for each agent.
+
+Each entry says which provider and model an agent uses, and whether the model
+is dense or MoE (recorded in metrics for the benchmarks).
+
+Model IDs marked TEAM_DECIDES must be filled in after the team agrees on them.
+The factory refuses to run with a placeholder, so no request goes to the wrong model.
+"""
+
 MAX_REVISIONS = 3
 REACT_STEP_LIMIT = 12
 
-# One entry per agent: which model it uses and its settings.
-# Model names are placeholders until the team agrees on the provider.
+PLACEHOLDER = "TEAM_DECIDES"
+
 AGENT_LLM_CONFIG = {
-    "research": {"model": "placeholder-model", "temperature": 0.2, "max_tokens": 1024},
-    "analyzer": {"model": "placeholder-model", "temperature": 0.2, "max_tokens": 1500},
-    "writer": {"model": "placeholder-model", "temperature": 0.7, "max_tokens": 3000},
-    "critic": {"model": "placeholder-model", "temperature": 0.0, "max_tokens": 800},
-    "illustration": {"model": "placeholder-model", "temperature": 0.0, "max_tokens": 300},
+    "research": {
+        "provider": "groq",
+        "model": PLACEHOLDER,
+        "model_type": "dense",   # or "MoE"; confirm on the model card
+        "temperature": 0.2,
+        "max_tokens": 1024,
+    },
+    "analyzer": {
+        "provider": "groq",
+        "model": PLACEHOLDER,
+        "model_type": "dense",
+        "temperature": 0.2,
+        "max_tokens": 1500,
+    },
+    "writer": {
+        "provider": "groq",
+        "model": PLACEHOLDER,
+        "model_type": "dense",
+        "temperature": 0.7,
+        "max_tokens": 3000,
+    },
+    "critic": {
+        "provider": "groq",
+        "model": PLACEHOLDER,
+        "model_type": "dense",
+        "temperature": 0.0,
+        "max_tokens": 800,
+    },
+    "illustration": {
+        "provider": "groq",
+        "model": PLACEHOLDER,
+        "model_type": "dense",
+        "temperature": 0.0,
+        "max_tokens": 300,
+    },
+}
+
+PROVIDERS = {
+    "groq": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "api_key_env": "GROQ_API_KEY",
+    },
 }
 
 

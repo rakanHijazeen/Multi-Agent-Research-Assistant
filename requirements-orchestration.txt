@@ -1,0 +1,8 @@
+langgraph
+langchain-core
+openai
+python-dotenv
+pytest
+streamlit
+requests
+beautifulsoup4
