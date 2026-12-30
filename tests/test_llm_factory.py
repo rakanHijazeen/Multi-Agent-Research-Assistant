@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from orchestration import llm_config
+from orchestration.llm_config import PLACEHOLDER
 from orchestration.llm_factory import make_llm
 
 
@@ -18,7 +19,8 @@ class FakeClient:
         return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=usage)
 
 
-def test_placeholder_model_is_refused():
+def test_placeholder_model_is_refused(monkeypatch):
+    monkeypatch.setitem(llm_config.AGENT_LLM_CONFIG["writer"], "model", PLACEHOLDER)
     with pytest.raises(ValueError, match="not chosen yet"):
         make_llm("writer", client=FakeClient())
 
@@ -40,3 +42,8 @@ def test_missing_key_gives_clear_error(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="GROQ_API_KEY"):
         make_llm("writer")
+
+
+def test_active_model_is_a_known_benchmark_model():
+    assert llm_config.ACTIVE_MODEL in llm_config.MODELS
+    assert llm_config.AGENT_LLM_CONFIG["writer"]["model"] == llm_config.MODELS[llm_config.ACTIVE_MODEL]["id"]
