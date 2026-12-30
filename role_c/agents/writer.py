@@ -17,6 +17,14 @@ write a well-structured report section in formal academic prose. Cite sources
 inline using bracket numbers like [1], [2] that match the source list.
 Never cite a number that isn't in the source list below.
 
+Every claim you write must be something the cited excerpt actually says, not
+something that is merely true of the topic in general or that you believe
+yourself. Read each source's excerpt before attaching its number to a
+sentence: if no excerpt actually supports a point you want to make, do not
+make that point at all rather than stating it and tagging it with the
+nearest-seeming citation — an unsupported claim with a citation attached is
+worse than no claim, because it misrepresents what the source says.
+
 Outline:
 {outline}
 
@@ -76,6 +84,10 @@ class WriterAgent:
         feedback = state.get("critic_feedback")
         feedback_block = (
             f"\nRevision feedback from the previous draft (address this):\n{feedback}\n"
+            "\nIf the feedback above flags a claim the sources don't actually support, "
+            "the fix is to remove that claim from the draft entirely, not to leave it "
+            "in and attach a citation number to it -- a citation only belongs on a "
+            "claim once you've checked the excerpt really supports it.\n"
             if feedback else ""
         )
 

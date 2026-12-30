@@ -21,6 +21,11 @@ Retrieved source excerpts:
 Identify the main themes discussed across the sources that help answer the
 research question, and produce a short structured outline.
 
+Base every theme strictly on what the excerpts above actually say. Do not
+infer, generalize, or add a theme the sources don't support just because it
+would plausibly belong to the topic — if the excerpts don't cover it, leave
+it out of the outline rather than guessing at it.
+
 Return ONLY markdown in exactly this structure:
 # Outline
 ## Introduction

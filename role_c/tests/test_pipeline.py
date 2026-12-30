@@ -205,6 +205,72 @@ def test_revision_loop_runs_then_approves():
     assert "⚠️" not in result["final_report"]
 
 
+def test_analyzer_prompt_instructs_against_inferring_beyond_the_evidence():
+    """The Analyzer must be told to stick to what the excerpts actually
+    say, not to infer or generalize a theme the sources don't support."""
+
+    captured_prompts = []
+
+    def capturing_llm(prompt):
+        captured_prompts.append(prompt)
+        return (
+            "# Outline\n## Introduction\n...\n## Themes\n"
+            "1. Theme — sources: [1]\n## Conclusion\n...\n"
+        )
+
+    AnalyzerAgent(llm=capturing_llm).run(mock_state_solar_energy())
+
+    prompt = captured_prompts[0]
+    assert "Do not\ninfer" in prompt
+    assert "sources don't support" in prompt
+
+
+def test_writer_prompt_instructs_only_excerpt_supported_claims():
+    """The Writer must be told every claim has to be something the cited
+    excerpt actually says, not just something true of the topic generally,
+    and that an unsupported claim with a citation attached is worse than
+    no claim at all."""
+
+    captured_prompts = []
+
+    def capturing_llm(prompt):
+        captured_prompts.append(prompt)
+        return "## Introduction\nSolar panels convert sunlight into electricity [1].\n"
+
+    state = mock_state_solar_energy()
+    state["outline"] = "# Outline\n## Introduction\n...\n"
+
+    WriterAgent(llm=capturing_llm).run(state)
+
+    prompt = captured_prompts[0]
+    assert "actually says" in prompt
+    assert "misrepresents what the source says" in prompt
+
+
+def test_writer_revision_prompt_instructs_removing_unsupported_claims():
+    """On a revision, the feedback block must tell the Writer to *remove*
+    a claim the sources don't support, rather than leave it in and just
+    attach a (still-unsupported) citation number to it."""
+
+    captured_prompts = []
+
+    def capturing_llm(prompt):
+        captured_prompts.append(prompt)
+        return "## Introduction\nSolar panels convert sunlight into electricity [1].\n"
+
+    state = mock_state_solar_energy()
+    state["outline"] = "# Outline\n## Introduction\n...\n"
+    state["critic_feedback"] = (
+        "The claim about reduced maintenance isn't supported by the cited excerpt."
+    )
+
+    WriterAgent(llm=capturing_llm).run(state)
+
+    prompt = captured_prompts[0]
+    assert "remove that claim from the draft entirely" in prompt
+    assert "not to leave it" in prompt
+
+
 def test_revision_limit_is_honest_not_a_fake_approval():
     """A critic that always says REVISE must stop after MAX_REVISIONS,
     without the pipeline pretending the draft was actually approved."""
