@@ -6,3 +6,4 @@ pytest
 streamlit
 requests
 beautifulsoup4
+Pillow
