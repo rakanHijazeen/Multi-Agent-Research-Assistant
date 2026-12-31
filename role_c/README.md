@@ -37,10 +37,10 @@ in the project (e.g. from `git pull` of Role B's branch/main) for Role C's
 imports to resolve** — it is not bundled inside this zip.
 
 **Integration verified against Role B at commit `569819e`:** all tests in
-`role_c/tests/test_pipeline.py` (now 15, up from 12 as the grounding-prompt
-tests below were added) pass unchanged against the real
-`orchestration.state.GraphState` — no Role C code had to change, only the
-import. Running the integrated graph end-to-end on mock data gives
+`role_c/tests/test_pipeline.py` (now 26, up from 12 as the grounding-prompt
+and no-duplicate-References-section tests below were added) pass unchanged
+against the real `orchestration.state.GraphState` — no Role C code had to
+change, only the import. Running the integrated graph end-to-end on mock data gives
 `critic_verdict = APPROVE` with `revision_count = 0` (the mock draft is
 clean on the first pass); a separate run with a critic forced to always
 return `REVISE` confirms the loop stops after exactly `MAX_REVISIONS = 3`
@@ -167,6 +167,59 @@ misrepresents what the source says. On a revision, the feedback block
 built from `critic_feedback` tells the Writer to **remove** a claim the
 Critic flagged as unsupported, rather than leave it in the draft and just
 attach a (still-unsupported) citation number to it.
+
+**No duplicate References section.** `WRITER_PROMPT` now explicitly tells
+the LLM to write the report body with inline `[n]` citations only, and
+never to add its own "References"/"Bibliography" heading or list — the
+Illustration Agent (see §6) is the single authoritative place that
+appends the report's one References section, built from
+`state["citations"]`. LLMs don't always follow that instruction
+reliably, so `writer.py` also has a deterministic backstop,
+`_strip_trailing_references_section`, that strips a **trailing**
+References/Bibliography section (or a run of several, e.g. a separate
+`## References` and `## Bibliography` back to back) if the LLM appends
+one anyway.
+
+What it recognizes as a References/Bibliography heading: `## References`,
+a closing-hash style like `## References ##`, a fully bold
+`**References**` line, or a bare `References`/`References:` line with no
+markup, case-insensitively — and the same for `Bibliography`. CRLF line
+endings (`\r\n`) are handled explicitly and the output preserves whichever
+line-ending style the draft already used. Ordinary prose that happens to
+use the word "references" or "bibliography" is never touched, since only
+a heading-style line on its own counts.
+
+**It only ever strips a run of such headings that reaches all the way to
+the end of the draft.** If a References heading is followed by a genuine
+further section — written as another ATX heading (`## Conclusion`) or a
+fully bold one (`**Conclusion**`) — nothing is stripped at all, so that
+real content is never accidentally deleted; the (unusual) embedded
+References section is left as it is in that case rather than guessed at.
+The one known gap, documented rather than silently assumed away: a
+further section written as a *plain, unmarked* line (no `#`, no `**`)
+right after a References heading cannot be told apart from reference-list
+text, so it would not be protected — in practice this doesn't arise, since
+`WRITER_PROMPT` requires markdown headings (`##`) for every section
+throughout the rest of the prompt, including in the offline stub.
+
+So: the final report is **guaranteed** to contain exactly one References
+section whenever the LLM's own References/Bibliography section (if any)
+is genuinely trailing — the common case, and the one actually observed
+in the real pipeline run that prompted this fix. It is **not** guaranteed
+in the rarer case of a non-trailing, embedded References section, where
+the backstop deliberately does nothing rather than risk deleting real
+content; see the regression tests in `tests/test_pipeline.py`
+(`test_writer_prompt_instructs_no_references_section`,
+`test_writer_strips_references_section_if_llm_adds_one_anyway`,
+`test_writer_leaves_draft_unchanged_when_llm_adds_no_references_section`,
+`test_strip_trailing_references_section_does_not_touch_inline_mentions`,
+`test_final_report_contains_exactly_one_references_section`,
+`test_strip_trailing_references_section_handles_crlf_line_endings`,
+`test_strip_trailing_references_section_removes_multiple_trailing_sections`,
+`test_strip_trailing_references_section_handles_closing_hash_heading_style`,
+`test_strip_trailing_references_section_preserves_real_section_after_atx_heading`,
+`test_strip_trailing_references_section_preserves_real_section_after_bold_heading`,
+`test_strip_trailing_references_section_handles_closing_hashes_with_crlf`).
 
 Both the Analyzer and the Writer (and the Critic — see §5) filter
 `retrieved_documents` through `retrieval_utils.filter_relevant` before
@@ -445,10 +498,12 @@ shape, plus two additions agreed in the latest sync with Aya:
 python -m pytest role_c/tests -v
 ```
 
-**All 60 automated tests pass locally in 2.28 seconds** (last confirmed
-run), covering `test_pipeline.py` (15), `test_ai_horde_client.py` (11),
-`test_cloudflare_flux_client.py` (15), and `test_common_image_validation.py`
-(19).
+**All 71 automated tests pass locally in under 1 second** (last confirmed
+run), covering `test_pipeline.py` (26, up from 15 — 11 new tests cover
+the no-duplicate-References-section fix below, including its hardening
+against CRLF, multiple trailing sections, and closing-hash headings),
+`test_ai_horde_client.py` (11), `test_cloudflare_flux_client.py` (15), and
+`test_common_image_validation.py` (19).
 
 `tests/test_pipeline.py` covers:
 - `filter_relevant` accepting `"relevant"` and rejecting `"irrelevant"`,
@@ -473,6 +528,27 @@ run), covering `test_pipeline.py` (15), `test_ai_horde_client.py` (11),
   excerpt actually says, and its revision-feedback block telling the
   Writer to remove an unsupported claim rather than just attach a
   citation to it
+- the Writer prompt instructing the LLM not to add its own
+  References/Bibliography section
+- the deterministic backstop stripping a trailing References/Bibliography
+  section if the LLM adds one anyway, while leaving the draft's body and
+  inline citations untouched
+- the draft being left completely unchanged when the LLM correctly omits
+  a References section
+- the stripping helper not being fooled by the word "references" appearing
+  in ordinary prose rather than as a standalone heading
+- the full pipeline producing a final report with **exactly one**
+  References section even when the Writer's LLM appends its own
+- the stripping helper working on CRLF-terminated drafts and preserving
+  CRLF in what it returns
+- removing **multiple** trailing sections back to back (a separate
+  `## References` and `## Bibliography`), not just a single one
+- recognizing the closing-hash heading style (`## References ##`)
+- **never** stripping anything when a References heading is followed by a
+  genuine further section, whether that section is written as another ATX
+  heading or as a fully bold heading line — protecting real content takes
+  priority over removing a misplaced References section
+- closing-hash heading style composing correctly with CRLF line endings
 
 `tests/test_ai_horde_client.py` (11 tests) covers the AI Horde client
 (§6a) with the HTTP layer mocked:

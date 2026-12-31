@@ -1,12 +1,13 @@
 """End-to-end tests of the Role C pipeline using mock data (no real LLM / API)."""
 
 import copy
+import re
 
 from role_c.graph import build_graph
 from role_c.mock_data import mock_state_solar_energy
 from role_c.retrieval_utils import filter_relevant
 from role_c.agents.analyzer import AnalyzerAgent
-from role_c.agents.writer import WriterAgent
+from role_c.agents.writer import WriterAgent, _strip_trailing_references_section
 from role_c.agents.critic import CriticAgent, MAX_REVISIONS
 
 
@@ -293,6 +294,237 @@ def test_revision_limit_is_honest_not_a_fake_approval():
     assert result["revision_count"] == MAX_REVISIONS
     # ...and the final report says so plainly.
     assert "revision limit" in result["final_report"].lower()
+
+
+def test_writer_prompt_instructs_no_references_section():
+    """The Writer must be told to write inline-cited body text only and
+    never add its own References/Bibliography section, since the
+    Illustration Agent is the single place that appends one."""
+
+    captured_prompts = []
+
+    def capturing_llm(prompt):
+        captured_prompts.append(prompt)
+        return "## Introduction\nSolar panels convert sunlight into electricity [1].\n"
+
+    state = mock_state_solar_energy()
+    state["outline"] = "# Outline\n## Introduction\n...\n"
+
+    WriterAgent(llm=capturing_llm).run(state)
+
+    prompt = captured_prompts[0]
+    assert "Do NOT add" in prompt
+    assert "References" in prompt
+    assert "Bibliography" in prompt
+
+
+def test_writer_strips_references_section_if_llm_adds_one_anyway():
+    """If the LLM ignores the instruction and appends its own References
+    section, the Writer must strip it deterministically -- the final
+    report's References section is assembled once, by the Illustration
+    Agent, from state["citations"]."""
+
+    def noncompliant_llm(prompt):
+        return (
+            "## Introduction\n"
+            "Solar panels convert sunlight into electricity [1].\n\n"
+            "## References\n"
+            "[1] Some Author. Some Title.\n"
+        )
+
+    state = mock_state_solar_energy()
+    state["outline"] = "# Outline\n## Introduction\n...\n"
+
+    result = WriterAgent(llm=noncompliant_llm).run(state)
+
+    # The body and its inline citation must survive untouched...
+    assert "Solar panels convert sunlight into electricity [1]." in result["draft"]
+    # ...but the LLM's own References heading and list must be gone.
+    assert "References" not in result["draft"]
+    assert "Some Author" not in result["draft"]
+
+
+def test_writer_leaves_draft_unchanged_when_llm_adds_no_references_section():
+    """When the LLM correctly omits a References section, the Writer must
+    not alter the draft at all (no accidental trimming of real content)."""
+
+    def compliant_llm(prompt):
+        return "## Introduction\nSolar panels convert sunlight into electricity [1].\n"
+
+    state = mock_state_solar_energy()
+    state["outline"] = "# Outline\n## Introduction\n...\n"
+
+    result = WriterAgent(llm=compliant_llm).run(state)
+
+    assert result["draft"] == compliant_llm(None)
+
+
+def test_strip_trailing_references_section_does_not_touch_inline_mentions():
+    """The stripping helper must not be fooled by the word 'references'
+    appearing in ordinary prose rather than as a standalone heading."""
+
+    draft = (
+        "## Introduction\n"
+        "Many references were consulted for this report [1].\n"
+    )
+    assert _strip_trailing_references_section(draft) == draft
+
+
+def test_final_report_contains_exactly_one_references_section():
+    """End-to-end: even if the Writer's LLM adds its own References
+    section, the final report assembled by the Illustration Agent must
+    contain exactly one -- the authoritative one built from citations."""
+
+    def noncompliant_llm(prompt):
+        return (
+            "## Introduction\n"
+            "Solar panels convert sunlight into electricity [1].\n\n"
+            "**References**\n"
+            "[1] Some Author. Some Title.\n"
+        )
+
+    def always_approve(prompt):
+        return (
+            "SCORES:\nrelevance: 90\ncitation_accuracy: 90\ncompleteness: 90\n"
+            "writing_quality: 90\nVERDICT: APPROVE\nFEEDBACK: Looks good.\n"
+        )
+
+    writer = WriterAgent(llm=noncompliant_llm)
+    critic = CriticAgent(llm=always_approve)
+    app = build_graph(writer=writer, critic=critic)
+
+    result = app.invoke(mock_state_solar_energy())
+
+    final_report = result["final_report"]
+    # Exactly one References heading of any supported style, not zero, not two.
+    heading_count = len(
+        re.findall(r"(?im)^[ \t]*#{0,6}[ \t]*\*{0,2}references\*{0,2}[ \t]*:?[ \t]*$",
+                    final_report)
+    )
+    assert heading_count == 1
+    assert "Some Author" not in final_report  # the Writer's own list is gone
+    assert "[1] Ahmed, R." in final_report or "Ahmed, R." in final_report  # the real one remains
+
+
+def test_strip_trailing_references_section_handles_crlf_line_endings():
+    """The stripper must work on CRLF-terminated drafts (e.g. produced on
+    Windows or by some APIs), not just LF-terminated ones, and must keep
+    CRLF endings in what it returns."""
+
+    draft = (
+        "## Introduction\r\n"
+        "Solar panels convert sunlight into electricity [1].\r\n"
+        "\r\n"
+        "## References\r\n"
+        "[1] Some Author. Some Title.\r\n"
+    )
+
+    stripped = _strip_trailing_references_section(draft)
+
+    assert "References" not in stripped
+    assert "Some Author" not in stripped
+    assert "Solar panels convert sunlight into electricity [1]." in stripped
+    # The kept portion's line endings are still CRLF, not silently
+    # converted to bare LF.
+    assert "\r\n" in stripped
+    assert "electricity [1].\r\n" in stripped
+
+
+def test_strip_trailing_references_section_removes_multiple_trailing_sections():
+    """If the LLM writes *both* a References section and a separate
+    Bibliography section back to back at the end, both must be removed --
+    the final report must still end up with exactly one (the Illustration
+    Agent's), not a leftover second one."""
+
+    draft = (
+        "## Introduction\n"
+        "Solar panels convert sunlight into electricity [1].\n\n"
+        "## References\n"
+        "[1] Some Author. Some Title.\n\n"
+        "## Bibliography\n"
+        "[2] Another Author. Another Title.\n"
+    )
+
+    stripped = _strip_trailing_references_section(draft)
+
+    assert "References" not in stripped
+    assert "Bibliography" not in stripped
+    assert "Some Author" not in stripped
+    assert "Another Author" not in stripped
+    assert "Solar panels convert sunlight into electricity [1]." in stripped
+
+
+def test_strip_trailing_references_section_handles_closing_hash_heading_style():
+    """A Markdown heading written with a closing hash sequence, such as
+    "## References ##", must be recognized and stripped the same as the
+    more common "## References" style."""
+
+    draft = (
+        "## Introduction\n"
+        "Solar panels convert sunlight into electricity [1].\n\n"
+        "## References ##\n"
+        "[1] Some Author. Some Title.\n"
+    )
+
+    stripped = _strip_trailing_references_section(draft)
+
+    assert "References" not in stripped
+    assert "Some Author" not in stripped
+    assert "Solar panels convert sunlight into electricity [1]." in stripped
+
+
+def test_strip_trailing_references_section_preserves_real_section_after_atx_heading():
+    """If a References heading is followed by a genuine further section
+    (not just a references list) written as another ATX heading, nothing
+    may be stripped -- deleting it would destroy real report content, and
+    there is no way to tell apart "reference list entry" from "unrelated
+    paragraph" once a real section heading has intervened."""
+
+    draft = (
+        "## Introduction\n"
+        "Solar panels convert sunlight into electricity [1].\n\n"
+        "## References\n"
+        "[1] Some Author. Some Title.\n\n"
+        "## Conclusion\n"
+        "This technology continues to mature rapidly.\n"
+    )
+
+    assert _strip_trailing_references_section(draft) == draft
+
+
+def test_strip_trailing_references_section_preserves_real_section_after_bold_heading():
+    """The same protection must hold when the genuine trailing section is
+    written as a fully-bolded heading line rather than an ATX one."""
+
+    draft = (
+        "## Introduction\n"
+        "Solar panels convert sunlight into electricity [1].\n\n"
+        "## References\n"
+        "[1] Some Author. Some Title.\n\n"
+        "**Conclusion**\n"
+        "This technology continues to mature rapidly.\n"
+    )
+
+    assert _strip_trailing_references_section(draft) == draft
+
+
+def test_strip_trailing_references_section_handles_closing_hashes_with_crlf():
+    """Closing-hash heading style and CRLF line endings must compose
+    correctly together, not just in isolation."""
+
+    draft = (
+        "## Introduction\r\n"
+        "Solar panels convert sunlight into electricity [1].\r\n"
+        "\r\n"
+        "## References ##\r\n"
+        "[1] Some Author. Some Title.\r\n"
+    )
+
+    stripped = _strip_trailing_references_section(draft)
+
+    assert "References" not in stripped
+    assert "Some Author" not in stripped
+    assert "Solar panels convert sunlight into electricity [1]." in stripped
 
 
 if __name__ == "__main__":
