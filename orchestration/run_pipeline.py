@@ -6,6 +6,8 @@ Run from the project folder, on the merged test branch (it needs Role A's code):
 
 Needs a .env file with GROQ_API_KEY (and the Cloudflare keys for images).
 Saves the full run (report, verdict, revisions, metrics, figures) to runs/run-<time>.json.
+Metrics include model_type, model_id and llm_cost_usd, calculated from the
+token counts and the Groq prices in llm_config.py.
 """
 
 import json
@@ -16,6 +18,17 @@ from pathlib import Path
 from orchestration.run_setup import build_real_agents, make_retrieval_node  # loads .env first
 from orchestration.metrics import UsageTracker
 from orchestration.graph import build_graph
+from orchestration.llm_config import ACTIVE_MODEL, MODELS
+
+
+def llm_cost_usd(usage: UsageTracker) -> float:
+    """Theoretical cost: prompt and completion tokens times the Groq price per 1M tokens."""
+    price = MODELS[ACTIVE_MODEL]
+    cost = 0.0
+    for entry in usage.totals().values():
+        cost += entry["prompt_tokens"] * price["input_price_per_m"] / 1_000_000
+        cost += entry["completion_tokens"] * price["output_price_per_m"] / 1_000_000
+    return round(cost, 6)
 
 
 def run(query: str) -> dict:
@@ -29,7 +42,12 @@ def run(query: str) -> dict:
 
     started = time.perf_counter()
     final = graph.invoke({"query": query, "metrics": {}, "revision_count": 0})
-    final.setdefault("metrics", {})["wall_seconds"] = round(time.perf_counter() - started, 2)
+    metrics = final.setdefault("metrics", {})
+    metrics["wall_seconds"] = round(time.perf_counter() - started, 2)
+    metrics["model_id"] = MODELS[ACTIVE_MODEL]["id"]
+    metrics["model_type"] = MODELS[ACTIVE_MODEL]["architecture"]
+    metrics["llm_cost_usd"] = llm_cost_usd(usage)
+    metrics["llm_tokens"] = usage.total_tokens()
     return final
 
 
@@ -49,8 +67,10 @@ def main():
     metrics = final.get("metrics", {})
     print("Verdict:", final.get("critic_verdict"))
     print("Revisions:", final.get("revision_count"))
+    print("Model:", metrics.get("model_id"), "(" + str(metrics.get("model_type")) + ")")
     print("Wall seconds:", metrics.get("wall_seconds"))
     print("LLM tokens:", metrics.get("llm_tokens"))
+    print("Estimated cost (USD):", metrics.get("llm_cost_usd"))
     print("Figures:", len(final.get("figures") or []))
     print("Saved to:", out_file)
 
