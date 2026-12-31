@@ -113,6 +113,99 @@ class ResearchPipeline:
 
         return registry_result
 
+    def run_query(self, query: str) -> dict:
+        """Search the existing ChromaDB collection and process retrieved chunks."""
+
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Query must be a non-empty string.")
+
+        query = query.strip()
+
+        # 1. Retrieve existing chunks from ChromaDB.
+        retrieved = self.vector_store.search(query, k=3)
+
+        entities = []
+        retrieved_documents = []
+
+        # 2. Classify and extract entities from retrieved chunks.
+        for document in retrieved:
+            metadata = document.metadata
+            content = document.page_content
+
+            document_id = metadata.get("document_id")
+            chunk_id = metadata.get("chunk_id")
+
+            # Topic classification.
+            topic_result = self.classifier.classify(content)
+
+            # Query-document relevance classification.
+            relevance_result = self.classifier.classify_relevance(
+                query,
+                content,
+            )
+
+            # Named Entity Recognition.
+            ner_results = self.ner_agent.extract(content)
+
+            chunk_entities = to_entities(
+                ner_results,
+                document_id,
+                chunk_id,
+            )
+
+            # Convert chunk-relative offsets to page-relative offsets.
+            chunk_start = metadata.get("start_char", 0)
+
+            for entity in chunk_entities:
+                entity["start"] += chunk_start
+                entity["end"] += chunk_start
+
+                entity["chunk_index"] = metadata.get("chunk_index")
+                entity["source"] = metadata.get("source")
+                entity["page"] = metadata.get("page")
+
+            entities.extend(chunk_entities)
+
+            # Build the retrieved document using the shared schema.
+            rank = metadata.get(
+                "retrieval_rank",
+                len(retrieved_documents) + 1,
+            )
+
+            distance = metadata.get("retrieval_distance", 0.0)
+
+            retrieved_record = to_retrieved_document(
+                hit_metadata=metadata,
+                content=content,
+                rank=rank,
+                distance=distance,
+                topic_result=topic_result,
+                relevance_result=relevance_result,
+            )
+
+            retrieved_documents.append(retrieved_record)
+
+        # 3. Register extracted entities.
+        if entities:
+            self._register_entities(entities)
+
+        # 4. Determine the overall research topic.
+        run_classification = compute_run_classification(
+            retrieved_documents
+        )
+
+        if run_classification is None:
+            run_classification = self.classifier.classify(query)
+
+        # 5. Return exactly the five keys required by Role B.
+        return {
+            "query": query,
+            "research_topic": run_classification["label"],
+            "classification": run_classification,
+            "entities": entities,
+            "retrieved_documents": retrieved_documents,
+        }
+
     def process_document(
         self,
         file_path,

@@ -61,7 +61,7 @@ class DocumentLoader:
     def _build_citation(curated):
         """Build a readable citation from available metadata."""
 
-        authors = curated.get("authors", [])
+        authors = curated.get("authors") or []
         title = curated.get("title")
         year = curated.get("publication_year")
         doi = curated.get("doi")
@@ -70,7 +70,15 @@ class DocumentLoader:
         if not any([authors, title, year, doi, url]):
             return None
 
-        author_text = ", ".join(authors) if authors else "Unknown author"
+        if isinstance(authors, list):
+            author_text = (
+                ", ".join(str(author) for author in authors)
+                if authors
+                else "Unknown author"
+            )
+        else:
+            author_text = str(authors).strip() or "Unknown author"
+
         year_text = str(year) if year else "n.d."
         title_text = title or "Untitled document"
 
@@ -117,8 +125,19 @@ class DocumentLoader:
 
         curated = self._get_curated_metadata(path)
 
-        authors = curated.get("authors", [])
-        author_text = ", ".join(authors) if authors else None
+        # Normalize missing authors to an empty string.
+        authors = curated.get("authors") or ""
+
+        if isinstance(authors, list):
+            authors = [
+                str(author)
+                for author in authors
+                if author
+            ]
+            author_text = ", ".join(authors) if authors else None
+        else:
+            authors = str(authors).strip()
+            author_text = authors or None
 
         citation = self._build_citation(curated)
 
